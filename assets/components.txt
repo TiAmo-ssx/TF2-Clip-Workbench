@@ -1,0 +1,26 @@
+TF2 Clip Workbench • Windows binary distribution
+https://github.com/TiAmo-ssx/TF2-Clip-Workbench
+
+The workbench uses separate command-line programs for parsing and encoding.
+FFmpeg is a separate, unmodified executable from the imageio-ffmpeg 0.8.2 Windows x64 wheel.
+FFmpeg 9.0.2 essentials build, compiled by Gyan Doshi with --enable-gpl --enable-version3.
+Copyright the FFmpeg developers. Distributed under GNU GPL version 3 or later.
+FFmpeg sources and distribution information
+https://www.gyan.dev/ffmpeg/builds/
+https://github.com/GyanD/codexffmpeg/releases
+https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+https://www.ffmpeg.org/legal.html
+https://pypi.org/project/imageio-ffmpeg/0.8.2/
+The full license is reproduced below. Set TF2_FFMPEG to select another compatible executable.
+
+PyInstaller bootloader exception
+https://pyinstaller.org/en/stable/license.html
+
+Weapon names and terminology were cross-referenced with the Official TF2 Wiki and the TF2 game files.
+https://wiki.teamfortress.com/wiki/Weapons
+https://wiki.teamfortress.com/wiki/Weapons/zh-hans
+https://wiki.teamfortress.com/wiki/Kill_icon
+Wiki contributors, CC BY 3.0 unless otherwise noted
+https://creativecommons.org/licenses/by/3.0/
+Team Fortress 2 and Steam are trademarks of Valve Corporation. This project is independent of Valve.
+No game, demo recordings, user account data or maps are included.
