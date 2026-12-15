@@ -5,9 +5,9 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from clipworkbench import camera, library, playback, render
+from clipworkbench import camera, library, playback, render, session
 from clipworkbench.web import create_app
 
 
@@ -340,9 +340,63 @@ class RenderTests(unittest.TestCase):
         self.assertEqual([r["state"] for r in self.rows()], ["cancelled", "cancelled", "failed"])
         self.assertFalse(list(self.path.parent.rglob("*.mp4")))
 
-    @patch("clipworkbench.render.running", return_value=True)
-    def test_existing_game_is_left_alone(self, _):
-        with patch.object(render.subprocess, "Popen") as launch:
-            with self.assertRaisesRegex(ValueError, "已有游戏"):
-                render.capture({}, {}, None, None, None, None, None)
+    def test_live_server_is_not_replaced(self):
+        values = '\n'.join(f'"{k}" = "0"' for k in session.VARS)
+        self.assertFalse(session.read_status("No active net channels.\n" + values)[0])
+        self.assertTrue(session.read_status("NetChannel 'DEMO':\n" + values)[0])
+        for channels in ("NetChannel 'CLIENT':", "NetChannel 'DEMO':\nNetChannel 'CLIENT':", ""):
+            with self.assertRaisesRegex(ValueError, "对局"):
+                session.read_status(channels + "\n" + values)
+        with self.assertRaises(ValueError):
+            session.read_status("No active net channels.\n" + values.replace('"0"', '"0;quit"'))
+
+    def test_existing_game_is_reused_and_never_terminated(self):
+        tf = self.path.parent / "tf"
+        tf.mkdir()
+        (tf / "cfg").mkdir()
+        demo = tf / "original.dem"
+        demo.write_bytes(b"test")
+        with library.connect(self.path) as db:
+            db.execute("UPDATE demos SET source=?,hash=? WHERE id=?",
+                       (str(demo), library.file_hash(demo), self.clip["demo_id"]))
+            job, = render.inputs(db, dict(clips=[self.clip]))
+        settings = render.options(dict(keepWarm=True, hideHud=True, fps=30, audio=False))
+        game = Mock()
+        game.poll.return_value = None
+        values = dict.fromkeys(session.VARS, "0")
+        values.update(cl_drawhud="1", r_drawvgui="1", hud_saytext_time="7")
+
+        def send(_game, path, commands, **kwargs):
+            if "+playdemo" in commands:
+                self.assertIn("+stopdemo", commands)
+                script = (tf / (commands[-1] + ".vdm")).read_text()
+                self.assertNotIn("quit", script)
+                self.assertIn("exec " + commands[-1] + "_end.cfg", script)
+            else:
+                self.assertIn("+endmovie", commands)
+                script = (tf / "cfg" / commands[-1]).read_text()
+                self.assertIn("host_framerate 0", script)
+                self.assertIn("hud_saytext_time 7", script)
+                self.assertIn("cl_drawhud 1", script)
+                self.assertNotIn("quit", script)
+                token = commands[-1].split("_")[0]
+                (tf / (token + ".log")).write_text("CW_IDLE_" + token)
+
+        with patch.object(session, "find", return_value=game), \
+                patch.object(session, "inspect", return_value=(True, values)), \
+                patch.object(render, "send_game", side_effect=send) as sent, \
+                patch.object(render, "pipe_frames", side_effect=render.Cancelled()), \
+                patch.object(render, "hide_game_window") as hide, \
+                patch.object(render.warm, "save") as save, \
+                patch.object(render.subprocess, "Popen") as launch, \
+                patch.object(render.shutil, "disk_usage", return_value=Mock(free=20*1024**3)):
+            with self.assertRaises(render.Cancelled):
+                render.capture(job, settings, tf, "ffmpeg", tf / "test.mp4", threading.Event(), Mock())
             launch.assert_not_called()
+            self.assertEqual(sent.call_count, 2)
+            game.terminate.assert_not_called()
+            save.assert_not_called()
+            hide.assert_not_called()
+        self.assertEqual(list(tf.glob("cw*")), [])
+        self.assertEqual(list((tf / "cfg").iterdir()), [])
+        self.assertEqual(demo.read_bytes(), b"test")

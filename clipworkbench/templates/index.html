@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='workbench.css') }}">
   <script defer src="{{ url_for('static', filename='workbench.js') }}"></script>
   <script defer src="{{ url_for('static', filename='render.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='storage.js') }}"></script>
 </head>
-<body>
+<body data-library="{{ identity }}">
   <header class="topbar">
     <div class="top-inner">
       <a class="brand" href="/" aria-label="TF2 剪辑台首页">
@@ -21,7 +22,10 @@
         <a id="demos-tab" class="nav-button{% if page == 'demos' %} active{% endif %}" href="/demos"{% if page == 'demos' %} aria-current="page"{% endif %}>Demo 管理</a>
         <button id="renders-tab" class="nav-button" type="button">视频渲染</button>
       </nav>
-      <button id="import-open" class="button primary import-button" type="button"><span aria-hidden="true">＋</span> 导入录像</button>
+      <div class="header-tools">
+        <button class="text-button" type="button" data-storage>存储设置</button>
+        <button id="import-open" class="button primary" type="button"><span aria-hidden="true">＋</span> 导入录像</button>
+      </div>
     </div>
   </header>
 
@@ -217,7 +221,7 @@
         <p id="movie-total" role="status"></p>
         <div id="render-list"></div>
       </section>
-      <p id="render-location"></p>
+      <div class="output-line"><p id="render-location"></p><button class="text-button" type="button" data-storage>修改目录</button></div>
     </section>
     <section id="demos-page" aria-labelledby="demos-heading"{% if page != 'demos' %} hidden{% endif %}>
       <div class="page-head">
@@ -289,7 +293,7 @@
       <strong id="playback-name"></strong>
       <form class="playback-step" id="quick-play">
         <label>播放起点 Tick<input id="quick-tick" type="number" step="1" min="0" required></label>
-        <button class="button primary" id="quick-start" type="submit">启动 TF2 并跳到此处</button>
+        <button class="button primary" id="quick-start" type="submit">在 TF2 中跳到此处</button>
         <label id="quick-option"><input id="quick-player" type="checkbox" checked> 跟随击杀者的观战视角</label>
         <p id="quick-status" role="status"></p>
       </form>
@@ -390,7 +394,7 @@
   <dialog id="render-dialog" aria-labelledby="render-title">
     <div class="panel-heading"><h2 id="render-title">渲染 MP4</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
     <form class="dialog-body" id="render-form">
-      <p>先登录 Steam 并退出自行打开的 TF2。同一录像、同一视角的片段按时间合并，重叠画面只录一次。</p>
+      <p>同一录像、同一视角的片段按时间合并，重叠画面只录一次。</p>
       <div id="render-selection"></div>
       <div id="movie-camera">
         <label>录制视角<select id="movie-view"><option value="player">跟随每段击杀者</option><option value="original">保留录像原始视角</option></select></label>
@@ -405,18 +409,19 @@
         <label>画面尺寸<select id="render-height"><option value="720">1280 × 720</option><option value="1080" selected>1920 × 1080</option><option value="1440">2560 × 1440</option></select></label>
         <label>帧率<select id="render-fps"><option>30</option><option selected>60</option><option>120</option></select></label>
       </div>
+      <p id="session-note" role="status">优先使用已打开的 TF2。请保持在主菜单或本地回放中。</p>
       <div class="render-options">
         <label><input id="render-audio" type="checkbox" checked> 保留游戏声音</label>
         <label><input id="render-chat" type="checkbox" checked> 隐藏聊天</label>
         <label><input id="render-hud" type="checkbox"> 隐藏 HUD（含击杀提示）</label>
-        <label><input id="render-background" type="checkbox" checked> 后台录制（隐藏 TF2 窗口）</label>
+        <label><input id="render-background" type="checkbox" checked> 后台录制（仅新启动的 TF2）</label>
         <label><input id="render-warm" type="checkbox" checked> 保留后台 TF2 90 秒，加快下次录制</label>
         <label><input id="render-fast-seek" type="checkbox"> 加快长距离 Tick 定位（实验性）</label>
         <label id="merge-label"><input id="render-merge" type="checkbox"> 按录像和视角首次出现顺序另存合集</label>
       </div>
         <p id="render-seek-note" hidden>仅在跳过至少 5 秒回放时临时解除固定帧率，录制前恢复所选 FPS。若遇到音画异常，请取消勾选重试。</p>
         <p id="render-estimate"></p>
-        <p>仅本地回放，不加入游戏服务器。沿用 Steam 当前登录状态。如需完全离线，请先在 Steam 中切换到离线模式。录制期间保持剪辑台运行。</p>
+      <div class="output-line"><p id="movie-output"></p><button class="text-button" type="button" data-storage>修改目录</button></div>
       <p class="form-message error" id="render-error" role="alert"></p>
       <button type="submit" class="button primary" id="render-submit">开始渲染</button>
     </form>
@@ -433,6 +438,39 @@
       <p id="movie-file"></p>
       <p id="movie-error" class="error" role="alert"></p>
       <div class="actions"><button class="button" type="button" data-close>取消</button><button class="button primary" id="movie-confirm" type="submit">保存修改</button></div>
+    </form>
+  </dialog>
+  <dialog id="storage-dialog" aria-labelledby="storage-title">
+    <div class="panel-heading"><h2 id="storage-title">存储设置</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <form class="dialog-body" id="storage-form">
+      <section id="storage-library">
+        <div class="folder-title"><label for="data-path">素材库目录</label>
+          <button type="button" class="text-button" data-folder="data" data-action="open">打开当前目录</button></div>
+        <div class="folder-row">
+          <input type="text" id="data-path" required spellcheck="false" autocomplete="off">
+          <button class="button" type="button" data-folder="data" data-action="browse">浏览…</button>
+        </div>
+        <p>保存索引、收藏、预设和上传的 DEM。本地路径导入的原始录像留在原处。</p>
+        <div id="copy-option" hidden>
+          <label><input type="checkbox" checked id="copy-library"> 复制当前素材库和上传的 DEM，保留原库</label>
+          <p id="switch-note"></p>
+        </div>
+      </section>
+      <section>
+        <div class="folder-title"><label for="video-path">视频保存目录</label>
+          <button type="button" class="text-button" data-folder="video" data-action="open">打开当前目录</button></div>
+        <div class="folder-row">
+          <input type="text" id="video-path" required spellcheck="false" autocomplete="off">
+          <button class="button" type="button" data-folder="video" data-action="browse">浏览…</button>
+        </div>
+        <p>新 MP4 和渲染记录将保存到这里。已有成片留在原目录，仍可在「视频渲染」中管理。</p>
+      </section>
+      <p id="storage-message" role="status"></p>
+      <div class="actions">
+        <button type="button" class="text-button" id="storage-default">恢复默认路径</button>
+        <button class="button" type="button" data-close>取消</button>
+        <button type="submit" class="button primary" id="storage-save">保存设置</button>
+      </div>
     </form>
   </dialog>
   <dialog id="video-dialog" aria-labelledby="video-title">

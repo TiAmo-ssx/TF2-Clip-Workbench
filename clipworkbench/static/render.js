@@ -23,7 +23,7 @@ function estimateMovies() {
   const invalid = seconds.some(n => !Number.isFinite(n) || n < .25);
   const demos = new Map();
   const follow = $("movie-view").value === "player";
-  $("render-warm").disabled = !$("render-background").checked;
+  $("render-warm").disabled = $("render-background").disabled || !$("render-background").checked;
   $("render-seek-note").hidden = !$("render-fast-seek").checked;
   const targets = new Set();
   for (const {clip} of picked) {
@@ -94,8 +94,24 @@ function openRender(clips, {saved = false, range = false, onSubmitted = null} = 
       user: clip.user, first: clip.first, last: clip.last};
     return {box, clip, payload};
   });
+  $("render-background").disabled = false;
+  $("session-note").textContent = "优先使用已打开的 TF2。请保持在主菜单或本地回放中。";
+  $("movie-output").textContent = "";
   estimateMovies();
   $("render-dialog").showModal();
+  const current = selection;
+  api("/api/game").then(({existing}) => {
+    if (current !== selection || !$("render-dialog").open) return;
+    $("render-background").disabled = existing;
+    $("session-note").textContent = existing ?
+      "已检测到 TF2。将替换当前回放，保留游戏窗口和分辨率，按所选尺寸输出。请勿最小化游戏。" :
+      "未打开游戏时会自动启动 TF2。请先登录 Steam，录制期间保持剪辑台运行。";
+    estimateMovies();
+  }).catch(() => {});
+  api("/api/storage").then(data => {
+    if (current === selection) $("movie-output").textContent = "保存到 · " + data.video;
+  }).catch(() => {});
+
 }
 
 function previewMovie(job) {
@@ -114,7 +130,7 @@ function filterMovies() {
   const active = job => ["waiting", "running"].includes(job.state);
   const jobs = movieJobs.filter(job => {
     if (status && !(status === "active" ? active(job) : job.state === status)) return false;
-    const fields = [job.title, job.originalTitle, job.note, job.filename, job.id,
+    const fields = [job.title, job.originalTitle, job.note, job.filename, job.directory, job.id,
       ...(job.ranges || []).map(pair => pair.join("-"))];
     return fields.join(" ").toLowerCase().includes(query) ||
       (/^\d+$/.test(query) && job.ranges?.some(([a, b]) => a <= Number(query) && Number(query) <= b));
@@ -154,7 +170,7 @@ function manageMovie(job, remove) {
   $("movie-note").value = job.note || "";
   $("movie-warning").hidden = !remove;
   $("movie-warning").textContent = `永久删除「${job.title}」及其渲染记录？将删除本机 MP4（${demoSize(job.size)}），无法撤销。原始 DEM、收藏和其他成片不受影响。`;
-  $("movie-file").textContent = "当前文件 · " + job.filename;
+  $("movie-file").textContent = "当前文件 · " + [job.directory, job.filename].filter(Boolean).join("\\");
   $("movie-error").textContent = "";
   $("movie-confirm").textContent = remove ? "永久删除" : "保存修改";
   $("movie-confirm").className = remove ? "button danger" : "button primary";
@@ -216,7 +232,7 @@ function drawJobs(jobs) {
       row.id = id;
     }
     if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
-    const revision = JSON.stringify([job.state, job.title, job.note, job.size]);
+    const revision = JSON.stringify([job.state, job.title, job.note, job.size, job.directory]);
     if (row.dataset.revision === revision) {
       updateMovieProgress(row, job);
       continue;
@@ -229,6 +245,7 @@ function drawJobs(jobs) {
       job.seconds.toFixed(2) + " 秒 · " + (o.audio ? "有声" : "静音") +
       (o.hideHud ? " · 无 HUD" : "") +
       (job.size ? " · " + demoSize(job.size) : "")));
+    if (job.directory) info.append(node("small", "movie-path", job.directory));
     if (job.created) info.append(node("small", "", new Date(job.created * 1000).toLocaleString("zh-CN")));
     if (job.originalTitle) info.append(node("small", "", "来源 · " + job.originalTitle));
     if (job.note) info.append(node("small", "movie-note", job.note));
@@ -236,7 +253,7 @@ function drawJobs(jobs) {
       const detail = node("details");
       const timing = job.timing;
       const elapsed = timing ? ` · 耗时 ${timing.total.toFixed(2)} 秒` : "";
-      detail.append(node("summary", "", `${job.selected} 段素材 → ${job.ranges.length} 个区间 · ${o.background ? "后台" : "窗口"}录制` + elapsed));
+      detail.append(node("summary", "", `${job.selected} 段素材 → ${job.ranges.length} 个区间 · ${timing?.existing ? "已有窗口" : o.background ? "后台" : "窗口"}录制` + elapsed));
       if (timing) {
         detail.append(node("small", "", `${timing.reused ? "复用 TF2" : "新启动 TF2"} · 准备和定位 ${timing.setup.toFixed(2)} 秒 · 录制编码 ${timing.recording.toFixed(2)} 秒 · 封装收尾 ${timing.finishing.toFixed(2)} 秒`));
       }
@@ -316,8 +333,8 @@ $("render-form").addEventListener("submit", async event => {
       clips: picked.map(item => item.payload),
       height: Number($("render-height").value), fps: Number($("render-fps").value),
       hideHud: $("render-hud").checked, hideChat: $("render-chat").checked,
-      background: $("render-background").checked,
-      keepWarm: $("render-background").checked && $("render-warm").checked,
+      background: !$("render-background").disabled && $("render-background").checked,
+      keepWarm: !$("render-warm").disabled && $("render-warm").checked,
       fastSeek: $("render-fast-seek").checked,
       original: $("movie-view").value === "original",
       audio: $("render-audio").checked, merge: !$("merge-label").hidden && $("render-merge").checked,

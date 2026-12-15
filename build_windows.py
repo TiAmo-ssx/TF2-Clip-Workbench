@@ -19,7 +19,7 @@ def notices():
     for path in (Path(sys.base_prefix) / "tcl").glob("*/license.terms"):
         sections.append("Tcl/Tk\n" + path.read_text("utf-8"))
     for package in ("flask", "blinker", "click", "itsdangerous", "jinja2", "markupsafe", "werkzeug",
-                    "pillow", "imageio-ffmpeg", "pyinstaller"):
+                    "imageio-ffmpeg", "pyinstaller"):
         dist = distribution(package)
         sections.append(f"{package} {dist.version}")
         for file in dist.files or []:
@@ -65,7 +65,7 @@ def main():
                     "--add-data", f"{ROOT / 'clipworkbench/weapon_catalog.json'}:clipworkbench",
                     "--add-data", f"{ROOT / 'assets/workbench.ico'}:assets",
                     "--add-data", f"{BUILD / 'NOTICES.txt'}:.",
-                    *helpers, "--exclude-module", "imageio_ffmpeg",
+                    *helpers, "--exclude-module", "imageio_ffmpeg", "--exclude-module", "PIL",
                     str(ROOT / "desktop.py")], check=True)
     exe = DIST / "TF2-Clip-Workbench.exe"
     with exe.open("rb") as stream:

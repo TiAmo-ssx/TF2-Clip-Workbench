@@ -9,7 +9,7 @@ from subprocess import TimeoutExpired
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from . import library, playback, render, search
+from . import library, playback, render, search, storage
 
 
 def refresh_tags(db, clips):
@@ -36,13 +36,15 @@ def create_app(db_path=None):
     app.config.update(MAX_CONTENT_LENGTH=2 * 1024**3, MAX_FORM_PARTS=32,
                       TRUSTED_HOSTS=["127.0.0.1", "localhost"])
     db_path = Path(db_path or library.DEMO_DIR / "workbench.sqlite3")
-    library.init(db_path)
-    render.register(app, db_path)
+    paths = storage.Storage(db_path)
+    render.register(app, paths)
 
     @app.before_request
     def protect_local_writes():
         if request.method in {"POST", "DELETE"} and request.headers.get("X-Clip-Workbench") != "1":
             return jsonify(error="请从本地工作台执行此操作。"), 403
+
+    storage.register(app, paths)
 
     @app.errorhandler(ValueError)
     def bad_request(error):
@@ -57,7 +59,7 @@ def create_app(db_path=None):
     def index():
         page = "demos" if request.path == "/demos" else "search"
         return render_template("index.html", classes=search.CLASSES, methods=search.METHODS,
-                               highlights=search.HIGHLIGHTS, page=page)
+                               highlights=search.HIGHLIGHTS, page=page, identity=library.library_identity(paths.db))
 
     @app.get("/api/health")
     def health():
@@ -65,12 +67,12 @@ def create_app(db_path=None):
 
     @app.get("/api/library")
     def list_library():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             return jsonify(demos=library.list_demos(db))
 
     @app.get("/api/demos/<int:demo_id>/playback")
     def demo_playback(demo_id):
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             row = db.execute("SELECT name, source, hash FROM demos WHERE id=?", (demo_id,)).fetchone()
         if row is None:
             return jsonify(error="找不到这份录像。"), 404
@@ -79,17 +81,17 @@ def create_app(db_path=None):
     @app.get("/api/players")
     def list_players():
         demo_id = request.args.get("demo", "", type=str)
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             return jsonify(players=library.people(db, int(demo_id) if demo_id else None))
 
     @app.get("/api/search")
     def run_search():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             return jsonify(search.find_clips(db, request.args))
 
     @app.get("/api/locate-tick")
     def locate_tick():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             return jsonify(matches=search.locate_tick(db, request.args))
 
     @app.post("/api/import")
@@ -105,21 +107,21 @@ def create_app(db_path=None):
             path = Path(source).expanduser()
             if body.get("kind") == "legacy":
                 try:
-                    return jsonify(imported=[], count=library.import_legacy(db_path, path), errors=[], results=[])
+                    return jsonify(imported=[], count=library.import_legacy(paths.db, path), errors=[], results=[])
                 except (OSError, sqlite3.Error) as error:
                     raise ValueError(f"无法读取旧库。{error}") from error
-            paths = sorted(path.glob("*")) if path.is_dir() else [path]
-            paths = [candidate for candidate in paths if candidate.suffix.lower() == ".dem" and candidate.is_file()]
-            if not paths:
+            candidates = sorted(path.glob("*")) if path.is_dir() else [path]
+            candidates = [candidate for candidate in candidates if candidate.suffix.lower() == ".dem" and candidate.is_file()]
+            if not candidates:
                 raise ValueError("在该路径没有找到 .dem 文件。")
-            for candidate in paths:
+            for candidate in candidates:
                 try:
-                    demo_id = library.import_demo(db_path, candidate)
+                    demo_id = library.import_demo(paths.db, candidate)
                     results.append(dict(name=candidate.name, id=demo_id))
                 except (OSError, ValueError, TimeoutExpired) as error:
                     results.append(dict(name=candidate.name, error=str(error)))
         else:
-            upload_root = db_path.parent / "uploads"
+            upload_root = paths.db.parent / "uploads"
             upload_root.mkdir(exist_ok=True)
             for upload in request.files.getlist("demos"):
                 name = upload.filename.replace("\\", "/").rsplit("/", 1)[-1]
@@ -137,7 +139,7 @@ def create_app(db_path=None):
                         if created:
                             incoming.replace(target)
                         try:
-                            demo_id = library.import_demo(db_path, target)
+                            demo_id = library.import_demo(paths.db, target)
                         except (OSError, ValueError, TimeoutExpired):
                             if created:
                                 target.unlink(missing_ok=True)
@@ -156,14 +158,14 @@ def create_app(db_path=None):
             raise ValueError("请粘贴原始 .dem 的完整路径。")
         path = Path(body["path"].strip().strip('"')).expanduser()
         try:
-            library.import_demo(db_path, path, expected_id=demo_id)
+            library.import_demo(paths.db, path, expected_id=demo_id)
         except (OSError, TimeoutExpired) as error:
             raise ValueError(f"无法关联 Demo。{error}") from error
         return jsonify(source=str(path.resolve()))
 
     @app.post("/api/demos/<int:demo_id>/reparse")
     def reparse_demo(demo_id):
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             row = db.execute("SELECT source FROM demos WHERE id=?", (demo_id,)).fetchone()
         if row is None:
             return jsonify(error="找不到这份录像的索引。"), 404
@@ -171,7 +173,7 @@ def create_app(db_path=None):
             raise ValueError("请先关联原始录像。")
         path = Path(row["source"])
         try:
-            library.import_demo(db_path, path, expected_id=demo_id, reparse=True)
+            library.import_demo(paths.db, path, expected_id=demo_id, reparse=True)
         except (OSError, TimeoutExpired) as error:
             raise ValueError(f"无法重新解析 Demo。{error}") from error
         return jsonify(id=demo_id, source=str(path))
@@ -182,7 +184,7 @@ def create_app(db_path=None):
         ids = body.get("ids") if isinstance(body, dict) else None
         if not isinstance(ids, list) or not ids or any(type(id_) is not int or not 0 < id_ < 2**63 for id_ in ids):
             raise ValueError("请选择要移除的录像。")
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             removed, blocked = library.remove_demos(db, ids)
         if blocked:
             return jsonify(error="选中的录像含有收藏片段。请先在素材箱中移除相关片段。", blocked=blocked), 409
@@ -190,7 +192,7 @@ def create_app(db_path=None):
 
     @app.get("/api/clips")
     def list_clips():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             clips = [json.loads(row[0]) for row in db.execute(
                 "SELECT payload FROM clips ORDER BY saved_at DESC, rowid DESC"
             )]
@@ -204,7 +206,7 @@ def create_app(db_path=None):
         status = body.get("status", "queued")
         if status not in {"queued", "recorded"}:
             raise ValueError("无效的录制状态。")
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             db.execute("BEGIN IMMEDIATE")
             prior = db.execute("SELECT payload FROM clips WHERE id=?", (body.get("id"),)).fetchone()
             if prior:
@@ -237,14 +239,14 @@ def create_app(db_path=None):
 
     @app.delete("/api/clips/<clip_id>")
     def remove_clip(clip_id):
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             db.execute("DELETE FROM clips WHERE id=?", (clip_id,))
         return jsonify(ok=True)
 
     @app.get("/api/clips.csv")
     def export_clips():
         status = request.args.get("status", "")
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             clips = [json.loads(row[0]) for row in db.execute("SELECT payload FROM clips ORDER BY saved_at DESC")]
             refresh_tags(db, clips)
             sources = dict(db.execute("SELECT id,source FROM demos"))
@@ -275,7 +277,7 @@ def create_app(db_path=None):
 
     @app.get("/api/presets")
     def list_presets():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             return jsonify(presets=[dict(name=row["name"], values=json.loads(row["payload"])) for row in
                                     db.execute("SELECT name,payload FROM presets ORDER BY name COLLATE NOCASE")])
 
@@ -288,7 +290,7 @@ def create_app(db_path=None):
         fields = {"mode", "weapon", "method", "class", "highlight", "k", "seconds", "before", "after", "sort"}
         values = {key: str(value) for key, value in values.items() if key in fields}
         search.options(values)
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             db.execute(
                 """INSERT INTO presets(name,payload) VALUES (?,?) ON CONFLICT(name)
                    DO UPDATE SET payload=excluded.payload""", (name, json.dumps(values)),
@@ -297,7 +299,7 @@ def create_app(db_path=None):
 
     @app.delete("/api/presets")
     def remove_preset():
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             db.execute("DELETE FROM presets WHERE name=?", (request.args.get("name", ""),))
         return jsonify(ok=True)
 

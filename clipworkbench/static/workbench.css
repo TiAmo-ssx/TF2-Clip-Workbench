@@ -46,7 +46,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
 .nav-button.active { border-bottom-color: var(--trim); font-weight: 650; }
 .nav-button span, .count { font: 11px var(--mono); padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: var(--field); white-space: nowrap; }
 .nav-button span { margin-left: 4px; }
-.import-button { margin-left: auto; }
+.header-tools { margin-left: auto; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 
 main { max-width: 1540px; margin: auto; padding: 28px 42px 44px; }
 .page-head { padding: 3px 0 22px; display: flex; gap: 14px; align-items: end; justify-content: space-between; }
@@ -342,7 +342,7 @@ dialog::backdrop { background: oklch(.116 .007 170 / .78); }
   .top-inner { gap: 9px; min-height: 57px; flex-wrap: wrap; }
   .top-inner nav { order: 2; flex: 1 1 100%; min-height: 36px; }
   .nav-button { padding-inline: 11px; }
-  .import-button { margin-block: 7px; }
+  .header-tools { margin-block: 7px; gap: 9px; }
   main { padding-top: 17px; }
   .page-head { align-items: start; padding-bottom: 14px; flex-wrap: wrap; }
   h1 { font-size: 28px; }
@@ -432,4 +432,25 @@ dialog::backdrop { background: oklch(.116 .007 170 / .78); }
 }
 @media (max-width: 380px) {
   .nav-button { padding-inline: 4px; font-size: 12px; }
+}
+
+#storage-dialog { width: min(600px, calc(100% - 24px)); }
+#storage-form { gap: 18px; }
+#storage-form section { display: grid; gap: 7px; min-width: 0; }
+#storage-form p { font-size: 13px; }
+#storage-form .actions { margin: 0; justify-content: flex-end; }
+#storage-default { margin-right: auto; }
+#storage-message:empty { display: none; }
+.folder-title, .folder-row, .output-line { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.folder-title label { font-size: 14px; font-weight: 650; color: var(--ink); }
+.folder-row input { min-width: 0; flex: 1; font: 13px var(--mono); }
+#copy-option { padding: 10px; border-radius: 6px; background: var(--field); }
+#copy-option label { display: flex; align-items: center; gap: 7px; color: var(--ink); margin-bottom: 4px; }
+#copy-option input { width: 16px; height: 16px; accent-color: var(--trim); }
+.output-line { justify-content: flex-start; }
+.output-line button { flex-shrink: 0; }
+#session-note { padding: 9px 11px; background: var(--field); color: var(--trim); border-radius: 5px; }
+@media (max-width: 940px) {
+  .top-inner { flex-wrap: wrap; gap: 8px; padding-block: 6px; }
+  .top-inner nav { order: 2; flex: 1 1 100%; min-height: 36px; }
 }

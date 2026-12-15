@@ -9,7 +9,7 @@ from urllib.request import urlopen
 
 from werkzeug.serving import make_server
 
-from clipworkbench import library
+from clipworkbench import library, storage
 from clipworkbench.web import create_app
 
 
@@ -25,12 +25,12 @@ def main():
     ingest = commands.add_parser("import", help="索引 DEM 文件或目录")
     ingest.add_argument("paths", type=Path, nargs="+")
     args = parser.parse_args()
+    if args.command in ("migrate", "import"):
+        args.db = storage.Storage(args.db).db
     if args.command == "migrate":
-        library.init(args.db)
         print(f"已迁移 {library.import_legacy(args.db, args.database)} 份录像。")
         return
     if args.command == "import":
-        library.init(args.db)
         failed = 0
         for path in args.paths:
             files = sorted(file for file in path.iterdir() if file.suffix.lower() == ".dem") if path.is_dir() else [path]

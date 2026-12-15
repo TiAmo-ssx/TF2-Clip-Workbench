@@ -32,7 +32,7 @@ function action(label, className, handler) {
 }
 
 async function api(url, method = "GET", data = null) {
-  const headers = { "X-Clip-Workbench": "1" };
+  const headers = { "X-Clip-Workbench": "1", "X-Clip-Library": document.body.dataset.library };
   if (data && !(data instanceof FormData)) {
     headers["Content-Type"] = "application/json";
     data = JSON.stringify(data);
@@ -1338,7 +1338,7 @@ $("quick-play").addEventListener("submit", async event => {
   const tick = $("quick-tick").valueAsNumber;
   const request = state.playbackRequest;
   $("quick-start").disabled = true;
-  $("quick-status").textContent = "正在核对录像并启动 TF2…";
+  $("quick-status").textContent = "正在核对录像和 TF2 状态…";
   try {
     const user = $("quick-player").checked ? Number($("quick-play").dataset.user) : null;
     const {reused} = await api("/api/demos/" + $("quick-play").dataset.demo + "/play", "POST", {tick, user});
@@ -1357,7 +1357,7 @@ async function openPlayback(clip) {
   $("quick-player").checked = !!otherView(clip);
   $("quick-tick").value = clip.start;
   $("quick-start").disabled = false;
-  $("quick-status").textContent = "保留剪辑台打开的 TF2 窗口，同一录像、同一视角按 Tick 从小到大跳转更快。回到较早的片段可能需要重新加载。个人录像可能缺少部分观战画面。";
+  $("quick-status").textContent = "已打开 TF2 时将直接使用当前窗口，替换正在播放的 DEM。请先回到主菜单或本地回放。同一录像、同一视角向后跳转更快。";
   const dialog = $("playback-dialog");
   const request = ++state.playbackRequest;
   const load = $("playback-load");

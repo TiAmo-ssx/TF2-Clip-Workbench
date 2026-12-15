@@ -145,3 +145,29 @@ class BatchSearchBrowser(unittest.TestCase):
         expect(p.locator("#render-results")).to_be_disabled()
         self.assertTrue(p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         self.assertEqual(len(self.queue.jobs), 1)
+
+    def test_storage_switch_and_output_change_from_render(self):
+        p = self.page
+        root = self.queue.root.parents[1]
+        p.goto(self.base + "?demo=1&player=u:4")
+        p.click(".header-tools [data-storage]")
+        expect(p.locator("#data-path")).to_have_value(str(root))
+        library_path = root / "我的素材"
+        p.fill("#data-path", str(library_path))
+        expect(p.locator("#video-path")).to_have_value(str(library_path / "renders/batch"))
+        with p.expect_navigation():
+            p.click("#storage-save")
+        p.click("#renders-tab")
+        expect(p.locator("#render-location")).to_contain_text(str(library_path))
+        p.goto(self.base + "?demo=1&player=u:4")
+        p.locator(".result-pick input").first.check()
+        p.click("#render-results")
+        p.click("#render-dialog [data-storage]")
+        expect(p.locator("#storage-library")).to_be_hidden()
+        p.fill("#video-path", str(root / "最终成片"))
+        p.click("#storage-save")
+        expect(p.locator("#movie-output")).to_contain_text("最终成片")
+        expect(p.locator("#render-selection input:checked")).to_have_count(1)
+        p.click("#render-submit")
+        expect(p.locator("#render-list .movie-row")).to_have_count(1)
+        self.assertEqual(self.queue.root, root / "最终成片")

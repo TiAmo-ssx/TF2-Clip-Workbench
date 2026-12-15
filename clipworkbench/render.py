@@ -15,7 +15,8 @@ import time
 import uuid
 from pathlib import Path
 
-from . import camera, library, playback
+from . import camera, library, playback, session
+from .session import send_game
 
 SIZES = {720: 1280, 1080: 1920, 1440: 2560}
 ROOT = library.PROJECT / "data"
@@ -46,7 +47,7 @@ def running(image="tf_win64.exe"):
     return image.encode("ascii") in result.stdout.lower()
 
 
-def make_vdm(ranges, interval, token, settings, player=None, keep=False):
+def make_vdm(ranges, interval, token, settings, player=None, keep=False, restore=None):
     actions = []
 
     def append(kind, tick, key, value):
@@ -80,7 +81,11 @@ def make_vdm(ranges, interval, token, settings, player=None, keep=False):
         append("PlayCommands", end, "commands", "endmovie")
         previous = end
     finish = "stopdemo; echo CW_IDLE_" + token if keep else "quit"
-    append("PlayCommands", previous + 4, "commands", ("r_drawvgui 1; " if settings["hideHud"] else "") + finish)
+    if restore:
+        finish = "exec " + restore
+    elif settings["hideHud"]:
+        finish = "r_drawvgui 1; " + finish
+    append("PlayCommands", previous + 4, "commands", finish)
     return "demoactions\n{\n" + "\n".join(actions) + "\n}\n"
 
 
@@ -185,17 +190,27 @@ def pipe_frames(folder, target, settings, ffmpeg, game, job, cancel, status):
     h, fps = settings["height"], settings["fps"]
     w = SIZES[h]
     expected = round(job["duration"] * fps)
-    cmd = [ffmpeg, "-v", "error", "-n", "-f", "rawvideo", "-pixel_format", "bgr24",
-           "-video_size", f"{w}x{h}", "-framerate", str(fps), "-i", "pipe:0",
-           *H264, str(target)]
+
+    def start_encoder(size, errors):
+        filters = []
+        if size != (w, h):
+            # Preserve the user's display mode. Fit the actual game frame into the export.
+            filters = ["-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease:"
+                       f"force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1"]
+        cmd = [ffmpeg, "-v", "error", "-n", "-f", "rawvideo", "-pixel_format", "bgr24",
+               "-video_size", f"{size[0]}x{size[1]}", "-framerate", str(fps), "-i", "pipe:0",
+               *filters, *H264, str(target)]
+        return subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                stderr=errors, creationflags=HIDDEN)
+
     started = last_update = time.monotonic()
     count = 0
     last_frame = started
     interval = job["demo"]["interval"]
     wait_for_load = 210 + job["start"] * interval * .25
     with tempfile.TemporaryFile() as errors:
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                stderr=errors, creationflags=HIDDEN)
+        proc = None
+        input_size = None
         try:
             while True:
                 check(cancel)
@@ -218,7 +233,10 @@ def pipe_frames(folder, target, settings, ffmpeg, game, job, cancel, status):
                     exited = idle_marker(job.get("idle"))
                 ready = exited or (folder / f"frame{count + 1:04d}.tga").is_file()
                 if not ready and now - last_frame > 2:
-                    ready = frame.is_file() and frame.stat().st_size >= 18 + w * h * 3
+                    if frame.is_file() and frame.stat().st_size >= 18:
+                        with frame.open("rb") as stream:
+                            fw, fh = struct.unpack_from("<HH", stream.read(18), 12)
+                        ready = frame.stat().st_size >= 18 + fw * fh * 3
                 if not ready:
                     if count and count >= expected - 3 and now - last_frame > 10:
                         break
@@ -233,17 +251,25 @@ def pipe_frames(folder, target, settings, ffmpeg, game, job, cancel, status):
                     if len(header) != 18 or header[:3] != b"\0\0\2" or header[16:] != b"\x18\x20":
                         raise ValueError("TF2 输出的帧格式异常，无法读取 24 位 TGA。")
                     size = struct.unpack("<HH", header[12:16])
-                    if size != (w, h):
-                        raise ValueError(f"TF2 实际画面为 {size[0]}×{size[1]}，请降低分辨率。")
-                    pixels = stream.read(w * h * 3)
-                if len(pixels) != w * h * 3:
+                    if min(size) < 1 or max(size) > 16384 or size[0] * size[1] > 40_000_000:
+                        raise ValueError("TF2 输出的画面尺寸异常。")
+                    if input_size and input_size != size:
+                        raise ValueError("录制中游戏分辨率发生变化，请保持画面尺寸不变。")
+                    length = size[0] * size[1] * 3
+                    pixels = stream.read(length)
+                if len(pixels) != length:
                     raise ValueError("TF2 输出的画面不完整。")
+                if proc is None:
+                    input_size = size
+                    proc = start_encoder(size, errors)
                 proc.stdin.write(pixels)
                 frame.unlink()
                 count += 1
                 if count == 1:
                     status(1)
                 last_frame = time.monotonic()
+            if proc is None:
+                raise ValueError("TF2 没有输出任何画面，请检查录像和地图。")
             proc.stdin.close()
             if proc.wait(timeout=60):
                 raise BrokenPipeError()
@@ -254,11 +280,12 @@ def pipe_frames(folder, target, settings, ffmpeg, game, job, cancel, status):
             detail = errors.read().decode("utf8", "replace")[-500:]
             raise ValueError("FFmpeg 编码失败。 " + (detail or str(exc))) from exc
         finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-            with contextlib.suppress(OSError):
-                proc.stdin.close()
+            if proc:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+                with contextlib.suppress(OSError):
+                    proc.stdin.close()
     if not count or abs(count - expected) > max(4, fps * .2):
         raise ValueError(f"录制不完整，预计 {expected} 帧，收到 {count} 帧。请检查 DEM 能否正常播放。")
     return count
@@ -301,7 +328,7 @@ def hide_game_window(game, finished):
 
 def check_game():
     if running():
-        raise ValueError("请先退出正在运行的 TF2，再重新提交。剪辑台不会关闭已有游戏。")
+        raise ValueError("TF2 状态已变化，请重新提交以复用已有游戏。")
     if not running("steam.exe"):
         raise ValueError("请先启动 Steam 并登录，再重新提交。")
 
@@ -326,21 +353,6 @@ def playback_vdm(tick, player=None):
     command = (camera.commands(player) + "; " if player else "") + "demoui"
     actions.append(f'2 {{ factory "PlayCommands" name "ui" starttick "{max(tick, 1)}" commands "{command}" }}')
     return "\n".join(actions + ["}", ""])
-
-
-def send_game(game, tf, commands):
-    # Source's single-instance command forwarding. Only address a live child of this service.
-    if game.poll() is not None:
-        raise ValueError("回放已退出，请重新启动。")
-    helper = subprocess.Popen([str(tf.parent / "tf_win64.exe"), "-hijack", "-game", "tf", *commands],
-                              cwd=tf.parent, creationflags=HIDDEN)
-    try:
-        if helper.wait(timeout=5):
-            raise ValueError("TF2 未接受跳转指令。")
-    except subprocess.TimeoutExpired as exc:
-        helper.terminate()
-        helper.wait()
-        raise ValueError("TF2 暂时忙，请等地图载入完成。") from exc
 
 
 class WarmGame:
@@ -390,57 +402,100 @@ def idle_marker(path):
 _preview = None
 
 
+def preview_owned():
+    return bool(_preview and isinstance(_preview[0], subprocess.Popen) and _preview[0].poll() is None)
+
+
+def retire_preview():
+    global _preview
+    if _preview:
+        _preview[3].set()
+        _preview = None
+
+
 def launch_playback(demo, tick, player=None):
     global _preview
     tf = game_dir()
     if os.name != "nt" or not tf:
         raise ValueError("未找到 Windows 版 TF2。")
     warm.take()
-    current = _preview
     key = (demo["hash"], (player or {}).get("user"))
-    if current and current[0].poll() is None:
-        game, previous, source = current
-        if key != previous:
-            raise ValueError("已打开其他录像或视角，请先退出该 TF2 窗口。")
-        if player:
-            spans = camera.coverage(source, demo["hash"], demo["ticks"])
-            camera.visible_range(spans, player, tick, tick + 1, tick, tick)
-        commands = ["+demo_gototick", str(tick), "0", "0", "+demo_resume"]
-        if player:
-            commands.extend(["+spec_autodirector", "0", "+spec_mode", "4", "+spec_player", "#" + str(player["user"])])
-        send_game(game, tf, commands)
-        return True
-    check_game()
     source = playback.replay_source(demo)["source"]
     if not source:
         raise ValueError("请先重新关联原始 DEM。")
+    if player:
+        spans = camera.coverage(source, demo["hash"], demo["ticks"])
+        camera.visible_range(spans, player, tick, tick + 1, tick, tick)
+    current = _preview
+    game = current[0] if current and current[0].poll() is None else session.find(tf)
+    reused = game is not None
+    playing = False
+    if reused:
+        playing, _ = session.inspect(game, tf)
+        if playing and current and game is current[0] and current[1] == key:
+            commands = ["+demo_gototick", str(tick), "0", "0", "+demo_resume"]
+            if player:
+                commands.extend(["+spec_autodirector", "0", "+spec_mode", "4",
+                                 "+spec_player", "#" + str(player["user"])])
+            send_game(game, tf, commands)
+            return True
+    else:
+        check_game()
     token = "cw" + uuid.uuid4().hex[:16]
     with contextlib.ExitStack() as cleanup:
-        if player:
-            spans = camera.coverage(source, demo["hash"], demo["ticks"])
-            camera.visible_range(spans, player, tick, tick + 1, tick, tick)
         prepare_demo(cleanup, tf, token, demo, source, playback_vdm(tick, player))
         if player:
             camera.enable_spectator(tf / (token + ".dem"))
-        game = subprocess.Popen([str(tf.parent / "tf_win64.exe"), "-steam", "-game", "tf",
-                                 "-noip", "-insecure", "-novid", "-nojoy",
-                                 *(["+tv_transmitall", "1"] if player else []), "+playdemo", token], cwd=tf.parent)
+        commands = (["+stopdemo"] if playing else []) + (["+tv_transmitall", "1"] if player else [])
+        commands += ["+playdemo", token]
+        if reused:
+            send_game(game, tf, commands)
+        else:
+            game = subprocess.Popen([str(tf.parent / "tf_win64.exe"), "-steam", "-game", "tf",
+                                     "-noip", "-insecure", "-novid", "-nojoy", *commands], cwd=tf.parent)
         files = cleanup.pop_all()
-        _preview = game, key, source
+        retire_preview()
+        retired = threading.Event()
+        _preview = game, key, source, retired
+
+    def on_exit():
+        with contextlib.suppress(OSError):
+            files.close()
+
+    atexit.register(on_exit)
 
     def release():
-        with files:
-            game.wait()
+        while not retired.wait(1) and game.poll() is None:
+            pass
+        atexit.unregister(on_exit)
+        # Source can still hold the previous copy open during a map change.
+        on_exit()
+        for delay in (.3, 1, 3, 10):
+            try:
+                (tf / (token + ".dem")).unlink(missing_ok=True)
+                return
+            except PermissionError:
+                time.sleep(delay)
     threading.Thread(target=release, daemon=True).start()
+    return reused
+
+
+def finish_existing(game, tf, log, restore):
+    if game.poll() is not None or idle_marker(log):
+        return
+    # On cancellation or a failed capture, the final VDM action may never run.
+    send_game(game, tf, ["+endmovie", "+exec", restore], timeout=60)
+    deadline = time.monotonic() + 8
+    while game.poll() is None and not idle_marker(log):
+        if time.monotonic() > deadline:
+            raise ValueError("TF2 未确认停止，请检查游戏控制台并执行 endmovie、host_framerate 0。")
+        time.sleep(.05)
 
 
 def capture(job, settings, tf, ffmpeg, target, cancel, status):
     started = time.perf_counter()
     recording = finishing = 0.0
     keep = settings.get("keepWarm", False) and settings.get("background", False)
-    was_warm = warm.available()
-    if not was_warm:
-        check_game()
     demo = job["demo"]
     token = "cw" + uuid.uuid4().hex[:16]
     folder = tf / token
@@ -477,7 +532,15 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
         ranges = job["ranges"]
         for i in range(len(ranges)):
             (folder / f"s{i}").mkdir()
-        prepare_demo(cleanup, tf, token, demo, source, make_vdm(ranges, demo["interval"], token, settings, player, keep))
+        check(cancel)
+        existing = None if warm.available() else session.find(tf)
+        restore = log = None
+        if existing:
+            status("正在检查已打开的 TF2")
+            state = session.inspect(existing, tf)
+            commands, restore, log = session.capture_commands(cleanup, tf, token, state, settings, player)
+        prepare_demo(cleanup, tf, token, demo, source,
+                     make_vdm(ranges, demo["interval"], token, settings, player, keep, restore))
         job["filteredNotifications"] = playback.suppress_recorded_notifications(tf / (token + ".dem"))
         if player:
             camera.enable_spectator(tf / (token + ".dem"))
@@ -488,7 +551,7 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
         if settings["hideChat"]:
             args += ["+hud_saytext_time", "0"]
         startup = None
-        if settings["background"]:
+        if settings["background"] and not existing:
             args += ["-noborder", "-x", "30000", "-y", "30000", "+engine_no_focus_sleep", "0",
                      "+snd_mute_losefocus", "0"]
             startup = subprocess.STARTUPINFO()
@@ -499,22 +562,30 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
             args += ["+sv_cheats", "1", "+cl_drawhud", "0"]
         check(cancel)
         signature = tuple(args)
-        log = tf / (token + ".log") if keep else None
-        commands = (["+con_logfile", log.name] if log else []) + ["+playdemo", token]
-        game = warm.take(signature if keep else None)
-        reused = game is not None
-        if not reused:
-            if was_warm or player:
+        if existing:
+            game = existing
+            reused = True
+        else:
+            log = tf / (token + ".log") if keep else None
+            commands = (["+con_logfile", log.name] if log else []) + ["+playdemo", token]
+            game = warm.take(signature if keep else None)
+            reused = game is not None
+            if not reused:
                 check_game()
-            game = subprocess.Popen(args + commands, cwd=tf.parent, startupinfo=startup)
-            game.workbench_logs = []
-        if log:
-            game.workbench_logs.append(log)
+                game = subprocess.Popen(args + commands, cwd=tf.parent, startupinfo=startup)
+                game.workbench_logs = []
+            if log:
+                game.workbench_logs.append(log)
         finished = threading.Event()
         parts = []
         total = 0
+        sent = False
         try:
-            if reused:
+            if existing:
+                send_game(game, tf, commands)
+                sent = True
+                retire_preview()
+            elif reused:
                 send_game(game, tf, ["+host_framerate", str(fps), *commands])
             elif settings["background"]:
                 threading.Thread(target=hide_game_window, args=(game, finished), daemon=True).start()
@@ -543,16 +614,18 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
                 finishing += time.perf_counter() - encoded
                 parts.append(part)
             end_capture = time.perf_counter()
-            if keep and game.poll() is None and idle_marker(log):
+            if not existing and keep and game.poll() is None and idle_marker(log):
                 warm.save(game, signature)
                 game = None
         finally:
-            if game is not None:
+            if existing:
+                if sent:
+                    finish_existing(game, tf, log, restore)
+            elif game is not None:
                 finished.set()
-            if game is not None and game.poll() is None:
-                game.terminate()
-                game.wait(timeout=15)
-            if game is not None:
+                if game.poll() is None:
+                    game.terminate()
+                    game.wait(timeout=15)
                 for path in game.workbench_logs:
                     path.unlink(missing_ok=True)
         check(cancel)
@@ -564,7 +637,7 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
         finished_at = time.perf_counter()
         elapsed = finished_at - started
         finishing += finished_at - end_capture
-        job["timing"] = dict(reused=reused, total=round(elapsed, 3),
+        job["timing"] = dict(reused=reused, existing=bool(existing), total=round(elapsed, 3),
                              setup=round(elapsed - finishing - recording, 3),
                              recording=round(recording, 3), finishing=round(finishing, 3))
         return round(total / fps, 3)
@@ -598,32 +671,46 @@ def movie_name(row):
 
 
 class RenderQueue:
-    def __init__(self, db_path):
-        self.root = db_path.parent / "renders" / db_path.stem
+    def __init__(self, root, history=()):
         self.lock = threading.Lock()
         self.active = None
+        self.changing_storage = False
         self.jobs = []
         self.waiting = []
         self.cancel = threading.Event()
-        if self.root.exists():
-            for manifest in sorted(self.root.glob("*.json"), key=lambda p: p.stat().st_mtime):
+        self.set_directories(root, history)
+
+    def set_directories(self, root, history):
+        with self.lock:
+            self.root = root
+            self.locations = {}
+            self.jobs = [row for row in self.jobs if row["state"] != "done"]
+            for folder in (root, *history):
                 try:
-                    row = json.loads(manifest.read_text(encoding="utf8"))
-                    if not re.fullmatch("[a-f0-9]{32}", manifest.stem) or manifest.is_symlink():
-                        continue
-                    if row["id"] != manifest.stem or row["state"] != "done":
-                        continue
-                    movie = self.root / movie_name(row)
-                    if movie.is_file() and not movie.is_symlink():
-                        row.update(size=movie.stat().st_size, created=movie.stat().st_mtime)
-                        self.jobs.append(row)
-                except (OSError, ValueError, KeyError, TypeError):
+                    manifests = list(folder.glob("*.json"))
+                except OSError:
                     continue
+                for manifest in manifests:
+                    try:
+                        if (not re.fullmatch("[a-f0-9]{32}", manifest.stem) or manifest.is_symlink()
+                                or manifest.stem in self.locations):
+                            continue
+                        row = json.loads(manifest.read_text(encoding="utf8"))
+                        if row["id"] != manifest.stem or row["state"] != "done":
+                            continue
+                        movie = folder / movie_name(row)
+                        if movie.is_file() and not movie.is_symlink():
+                            row.update(size=movie.stat().st_size, created=movie.stat().st_mtime)
+                            self.locations[row["id"]] = folder
+                            self.jobs.append(row)
+                    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                        continue
+            self.jobs.sort(key=lambda row: row.get("created", 0))
 
     def snapshot(self):
         with self.lock:
-            return [dict(row, filename=movie_name(row)) if row["state"] == "done" else dict(row)
-                    for row in self.jobs]
+            return [dict(row, filename=movie_name(row), directory=str(self.locations[row["id"]]))
+                    if row["state"] == "done" else dict(row) for row in self.jobs]
 
     def manage(self, key, changes):
         with self.lock:
@@ -633,13 +720,14 @@ class RenderQueue:
             if any(key in job.get("sources", ()) and job["state"] in ("waiting", "running")
                    for job in self.jobs):
                 raise ValueError("该视频正在用于生成合集，请等合并结束。")
-            movie = self.root / movie_name(row)
-            manifest = self.root / (key + ".json")
+            root = self.locations[key]
+            movie = root / movie_name(row)
+            manifest = root / (key + ".json")
             if movie.is_symlink() or manifest.is_symlink() or not manifest.is_file():
                 raise ValueError("文件记录异常，请检查输出目录。")
             if changes is None:
                 # Restore the record if Windows refuses to remove an open video.
-                staged = self.root / (uuid.uuid4().hex + ".deleting")
+                staged = root / (uuid.uuid4().hex + ".deleting")
                 manifest.rename(staged)
                 try:
                     movie.unlink(missing_ok=True)
@@ -647,6 +735,7 @@ class RenderQueue:
                     staged.rename(manifest)
                     raise
                 self.jobs.remove(row)
+                del self.locations[key]
                 staged.unlink()
                 return
             if not movie.is_file():
@@ -660,11 +749,11 @@ class RenderQueue:
             if updated["title"] != row["title"]:
                 updated.setdefault("originalTitle", row["title"])
                 updated["renamed"] = True
-            dest = self.root / movie_name(updated)
+            dest = root / movie_name(updated)
             rename = dest.name != movie.name
             if rename and dest.exists() and not dest.samefile(movie):
                 raise ValueError("已存在同名文件，请更换名称。")
-            with tempfile.TemporaryDirectory(dir=self.root) as folder:
+            with tempfile.TemporaryDirectory(dir=root) as folder:
                 meta = Path(folder) / "updated.json"
                 meta.write_text(json.dumps(updated, ensure_ascii=False), encoding="utf8")
                 if rename:
@@ -681,7 +770,10 @@ class RenderQueue:
         reason = prerequisites()
         if reason:
             raise ValueError(reason)
-        self.root.mkdir(parents=True, exist_ok=True)
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise ValueError("视频目录不可用，请在存储设置中选择可写目录。") from exc
         with self.lock:
             group = []
             for job in jobs:
@@ -769,6 +861,7 @@ class RenderQueue:
                     target.replace(final)
                     meta.replace(final.with_suffix(".json"))
                 with self.lock:
+                    self.locations[key] = self.root
                     row.update(completed)
             except Cancelled:
                 with self.lock:
@@ -778,16 +871,16 @@ class RenderQueue:
                     row.update(state="failed", message=str(exc) or "渲染失败，请检查游戏和磁盘空间。")
 
 
-def register(app, db_path):
+def register(app, paths):
     from flask import abort, jsonify, request, send_file
-    queue = RenderQueue(db_path)
+    queue = RenderQueue(paths.video, paths.history)
     app.extensions["renders"] = queue
 
     @app.post("/api/demos/<int:demo_id>/play")
     def play(demo_id):
         body = request.get_json(silent=True)
         tick = body.get("tick") if isinstance(body, dict) else None
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             demo = db.execute("SELECT id,name,source,hash,ticks,recorder FROM demos WHERE id=?", (demo_id,)).fetchone()
             player = camera.target(db, demo, body.get("user")) if demo and isinstance(body, dict) else None
         if not demo or type(tick) is not int or not 0 <= tick < demo["ticks"]:
@@ -797,6 +890,13 @@ def register(app, db_path):
                 raise ValueError("请等待录制结束后再打开回放。")
             reused = launch_playback(dict(demo), tick, player)
         return jsonify(ok=True, reused=bool(reused))
+
+    @app.get("/api/game")
+    def game_status():
+        try:
+            return jsonify(existing=os.name == "nt" and not warm.available() and running())
+        except (OSError, subprocess.SubprocessError):
+            return jsonify(existing=False)
 
     @app.get("/api/renders")
     def list_renders():
@@ -812,7 +912,7 @@ def register(app, db_path):
     def submit_renders():
         body = request.get_json(silent=True)
         settings = options(body)
-        with library.connect(db_path) as db:
+        with library.connect(paths.db) as db:
             jobs = inputs(db, body)
         queue.submit(jobs, settings)
         return jsonify(jobs=queue.snapshot()), 202
@@ -844,7 +944,7 @@ def register(app, db_path):
         row = next((item for item in queue.snapshot() if item["id"] == key and item["state"] == "done"), None)
         if not row:
             abort(404)
-        path = queue.root / movie_name(row)
+        path = Path(row["directory"]) / movie_name(row)
         if not path.is_file() or path.is_symlink():
             abort(404)
         title = re.sub(r'[^\w.-]+', '_', row["title"])[:100]
