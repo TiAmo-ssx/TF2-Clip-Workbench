@@ -60,6 +60,7 @@ def main():
                     "--windowed", "--noupx", "--name", "TF2-Clip-Workbench",
                     "--icon", str(ROOT / "assets/workbench.ico"), "--specpath", str(BUILD),
                     "--workpath", str(BUILD / "work"), "--distpath", str(DIST),
+                    "--add-data", f"{ROOT / 'clipworkbench/locales'}:clipworkbench/locales",
                     "--add-data", f"{ROOT / 'clipworkbench/static'}:clipworkbench/static",
                     "--add-data", f"{ROOT / 'clipworkbench/templates'}:clipworkbench/templates",
                     "--add-data", f"{ROOT / 'clipworkbench/weapon_catalog.json'}:clipworkbench",

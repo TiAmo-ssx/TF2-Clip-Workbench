@@ -454,3 +454,32 @@ dialog::backdrop { background: oklch(.116 .007 170 / .78); }
   .top-inner { flex-wrap: wrap; gap: 8px; padding-block: 6px; }
   .top-inner nav { order: 2; flex: 1 1 100%; min-height: 36px; }
 }
+
+
+/* Keep longer navigation and filter labels readable in all four languages. */
+:lang(ko):root { --sans: "Malgun Gothic", "Noto Sans KR", sans-serif; word-break: keep-all; }
+:lang(ja):root { --sans: "Yu Gothic UI", Meiryo, sans-serif; }
+#language { width: auto; height: 34px; font-size: 13px; padding: 4px 8px; }
+.top-inner { flex-wrap: wrap; gap: 12px 20px; }
+.header-tools { gap: 12px; }
+.nav-button { padding-inline: 10px; }
+.search-title, .page-head, .panel-heading { flex-wrap: wrap; }
+.button { white-space: normal; text-align: center; }
+:is(.result-batch, .actions, .panel-heading) > * { min-width: 0; }
+:root:not(:lang(zh)) #fine-filters .split { grid-template-columns: 1fr; }
+:root:not(:lang(zh)) #fine-filters select { min-width: 0; }
+@media (max-width: 1180px) {
+  .top-inner { gap: 6px 12px; padding-block: 8px 0; }
+  .top-inner nav { order: 2; flex: 1 1 100%; min-height: 40px; }
+}
+@media (max-width: 640px) {
+  .top-inner { gap: 5px; }
+  .top-inner nav { flex-wrap: wrap; }
+  .nav-button { padding: 7px 5px; flex: 1 1 auto; font-size: 12px; }
+  .header-tools { flex-wrap: wrap; gap: 6px 10px; margin-block: 2px; }
+  .header-tools .button { font-size: 12px; padding: 6px 8px; }
+  #quick-views { flex-wrap: wrap; }
+  #quick-views button { white-space: normal; }
+  .folder-title { flex-wrap: wrap; }
+  .search-title { gap: 6px 12px; }
+}

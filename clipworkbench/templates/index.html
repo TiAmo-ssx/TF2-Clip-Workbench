@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TF2 剪辑台</title>
+  <title>{{ t('TF2 剪辑台') }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='workbench.css') }}">
   <script defer src="{{ url_for('static', filename='workbench.js') }}"></script>
   <script defer src="{{ url_for('static', filename='render.js') }}"></script>
@@ -12,19 +12,24 @@
 <body data-library="{{ identity }}">
   <header class="topbar">
     <div class="top-inner">
-      <a class="brand" href="/" aria-label="TF2 剪辑台首页">
+      <a class="brand" href="/" aria-label="{{ t('TF2 剪辑台首页') }}">
         <span class="reel" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>TF2 <b>剪辑台</b></span>
+        <span>TF2 <b>{{ t('剪辑台') }}</b></span>
       </a>
-      <nav aria-label="工作区">
-        <button id="search-tab" class="nav-button{% if page != 'demos' %} active{% endif %}" type="button"{% if page != 'demos' %} aria-current="page"{% endif %}>查找素材</button>
-        <button id="clips-tab" class="nav-button" type="button">素材箱 <span id="clip-count">0</span></button>
-        <a id="demos-tab" class="nav-button{% if page == 'demos' %} active{% endif %}" href="/demos"{% if page == 'demos' %} aria-current="page"{% endif %}>Demo 管理</a>
-        <button id="renders-tab" class="nav-button" type="button">视频渲染</button>
+      <nav aria-label="{{ t('工作区') }}">
+        <button id="search-tab" class="nav-button{% if page != 'demos' %} active{% endif %}" type="button"{% if page != 'demos' %} aria-current="page"{% endif %}>{{ t('查找素材') }}</button>
+        <button id="clips-tab" class="nav-button" type="button">{{ t('素材箱') }} <span id="clip-count">0</span></button>
+        <a id="demos-tab" class="nav-button{% if page == 'demos' %} active{% endif %}" href="/demos"{% if page == 'demos' %} aria-current="page"{% endif %}>{{ t('Demo 管理') }}</a>
+        <button id="renders-tab" class="nav-button" type="button">{{ t('视频渲染') }}</button>
       </nav>
       <div class="header-tools">
-        <button class="text-button" type="button" data-storage>存储设置</button>
-        <button id="import-open" class="button primary" type="button"><span aria-hidden="true">＋</span> 导入录像</button>
+        <select id="language" aria-label="{{ t('语言') }}" title="{{ t('语言') }}">
+          {% for code, label in languages.items() %}
+          <option value="{{ code }}" lang="{{ code }}"{% if code == locale %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="text-button" type="button" data-storage>{{ t('存储设置') }}</button>
+        <button id="import-open" class="button primary" type="button"><span aria-hidden="true">＋</span> {{ t('导入录像') }}</button>
       </div>
     </div>
   </header>
@@ -32,154 +37,154 @@
   <main>
     <section id="search-page" aria-labelledby="page-title"{% if page == 'demos' %} hidden{% endif %}>
       <div class="page-head">
-        <div class="search-title"><h1 id="page-title">查找素材</h1><span id="library-count" class="library-count"></span></div>
-        <div id="quick-views" role="group" aria-label="快速查询，保留时间、武器、击杀方式和兵种" hidden>
-          <button type="button" data-view="kills">逐条击杀 <span></span></button>
-          <button type="button" data-view="highlights">精彩一击 <span></span></button>
-          <button type="button" data-view="fast">8 秒 3 杀 <span></span></button>
+        <div class="search-title"><h1 id="page-title">{{ t('查找素材') }}</h1><span id="library-count" class="library-count"></span></div>
+        <div id="quick-views" role="group" aria-label="{{ t('快速查询，保留时间、武器、击杀方式和兵种') }}" hidden>
+          <button type="button" data-view="kills">{{ t('逐条击杀') }} <span></span></button>
+          <button type="button" data-view="highlights">{{ t('精彩一击') }} <span></span></button>
+          <button type="button" data-view="fast">{{ t('8 秒 3 杀') }} <span></span></button>
         </div>
       </div>
       <section id="first-demo" class="panel" hidden>
-        <h2>导入第一份 .dem 录像</h2>
-        <p>从 TF2 的 tf/demos 文件夹选择录像，或粘贴本地路径。解析时无需启动游戏。</p>
-        <button type="button" id="first-import" class="button primary">选择录像或填写路径</button>
-        <p>解析完成后，选择玩家，点「精彩一击」查看高光，再收藏片段或用 TF2 回看。</p>
+        <h2>{{ t('导入第一份 .dem 录像') }}</h2>
+        <p>{{ t('从 TF2 的 tf/demos 文件夹选择录像，或粘贴本地路径。解析时无需启动游戏。') }}</p>
+        <button type="button" id="first-import" class="button primary">{{ t('选择录像或填写路径') }}</button>
+        <p>{{ t('解析完成后，选择玩家，点「精彩一击」查看高光，再收藏片段或用 TF2 回看。') }}</p>
       </section>
       <p id="search-notice" role="status" hidden></p>
       <div class="workspace" id="workspace" hidden>
         <aside class="panel controls">
           <button id="filter-toggle" type="button" aria-controls="filters" aria-expanded="true">
-            <span id="filter-scope"></span><span id="filter-action">收起筛选</span>
+            <span id="filter-scope"></span><span id="filter-action">{{ t('收起筛选') }}</span>
           </button>
           <form id="filters">
-            <div class="panel-heading"><h2>查询条件</h2><button class="text-button" id="reset-filters" type="button">重置</button></div>
+            <div class="panel-heading"><h2>{{ t('查询条件') }}</h2><button class="text-button" id="reset-filters" type="button">{{ t('重置') }}</button></div>
             <fieldset>
-              <legend>范围</legend>
-              <label>录像<select id="demo" name="demo"></select></label>
+              <legend>{{ t('范围') }}</legend>
+              <label>{{ t('录像') }}<select id="demo" name="demo"></select></label>
               <div class="player-picker">
-                <label for="player-search">玩家</label>
-                <select id="player" name="player" hidden><option value="">选择玩家</option></select>
+                <label for="player-search">{{ t('玩家') }}</label>
+                <select id="player" name="player" hidden><option value="">{{ t('选择玩家') }}</option></select>
                 <div class="player-entry">
                   <input id="player-search" role="combobox" autocomplete="off" spellcheck="false"
-                         placeholder="搜索昵称、#编号或 Steam ID" aria-expanded="false"
+                         placeholder="{{ t('搜索昵称、#编号或 Steam ID') }}" aria-expanded="false"
                          aria-controls="player-options" aria-autocomplete="list" disabled>
-                  <button type="button" id="player-toggle" tabindex="-1" aria-label="展开玩家名单" disabled>
+                  <button type="button" id="player-toggle" tabindex="-1" aria-label="{{ t('展开玩家名单') }}" disabled>
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
                   </button>
                 </div>
                 <div id="player-popup" hidden>
                   <div id="player-count" role="status"></div>
-                  <ul id="player-options" role="listbox" aria-label="匹配的玩家"></ul>
+                  <ul id="player-options" role="listbox" aria-label="{{ t('匹配的玩家') }}"></ul>
                 </div>
               </div>
-              <label id="map-field" hidden>地图<select id="map" name="map"><option value="">全部地图</option></select></label>
-              <div class="field-title"><span>录像时间段</span><select id="unit" name="unit" aria-label="时间单位"><option value="time">分:秒</option><option value="tick">Tick</option></select></div>
+              <label id="map-field" hidden>{{ t('地图') }}<select id="map" name="map"><option value="">{{ t('全部地图') }}</option></select></label>
+              <div class="field-title"><span>{{ t('录像时间段') }}</span><select id="unit" name="unit" aria-label="{{ t('时间单位') }}"><option value="time">{{ t('分:秒') }}</option><option value="tick">Tick</option></select></div>
               <div class="split time-fields">
-                <input name="start" id="start" aria-label="起始时间" placeholder="起始" autocomplete="off">
+                <input name="start" id="start" aria-label="{{ t('起始时间') }}" placeholder="{{ t('起始') }}" autocomplete="off">
                 <span aria-hidden="true">—</span>
-                <input name="end" id="end" aria-label="结束时间" placeholder="结束" autocomplete="off">
+                <input name="end" id="end" aria-label="{{ t('结束时间') }}" placeholder="{{ t('结束') }}" autocomplete="off">
               </div>
             </fieldset>
             <fieldset>
-              <legend>片段类型</legend>
-              <label>精彩一击<select id="highlight" name="highlight">
-                <option value="">不限</option><option value="any">全部精彩一击类型</option>
+              <legend>{{ t('片段类型') }}</legend>
+              <label>{{ t('精彩一击') }}<select id="highlight" name="highlight">
+                <option value="">{{ t('不限') }}</option><option value="any">{{ t('全部精彩一击类型') }}</option>
                 {% for key, name in highlights.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}
               </select></label>
-              <label>查询类型<select id="mode" name="mode">
-                <option value="single">逐条击杀</option><option value="fast">短时间连杀</option><option value="same">同 tick 多杀</option>
-                <option value="life">单命连杀</option><option value="switch">换武器连杀</option>
+              <label>{{ t('查询类型') }}<select id="mode" name="mode">
+                <option value="single">{{ t('逐条击杀') }}</option><option value="fast">{{ t('短时间连杀') }}</option><option value="same">{{ t('同 tick 多杀') }}</option>
+                <option value="life">{{ t('单命连杀') }}</option><option value="switch">{{ t('换武器连杀') }}</option>
               </select></label>
               <div class="split two">
-                <label id="k-field" hidden>至少击杀<input type="number" id="k" name="k" value="3" min="2" max="500"></label>
-                <label id="seconds-field" hidden>用时不超过（秒）<input type="number" id="seconds" name="seconds" value="8" min="0.1" max="600" step="0.1"></label>
+                <label id="k-field" hidden>{{ t('至少击杀') }}<input type="number" id="k" name="k" value="3" min="2" max="500"></label>
+                <label id="seconds-field" hidden>{{ t('用时不超过（秒）') }}<input type="number" id="seconds" name="seconds" value="8" min="0.1" max="600" step="0.1"></label>
               </div>
             </fieldset>
             <details id="fine-filters" class="filter-details">
-              <summary>武器、击杀方式与兵种<span id="fine-count"></span></summary>
-              <label for="weapon-text">武器</label>
-              <input id="weapon-text" placeholder="中文、英文、事件标识或编号" autocomplete="off" list="weapon-options">
+              <summary>{{ t('武器、击杀方式与兵种') }}<span id="fine-count"></span></summary>
+              <label for="weapon-text">{{ t('武器') }}</label>
+              <input id="weapon-text" placeholder="{{ t('武器名、事件标识或编号') }}" autocomplete="off" list="weapon-options">
               <datalist id="weapon-options"></datalist>
               <input type="hidden" id="weapon" name="weapon">
               <div class="split two">
-                <label>击杀方式<select id="method" name="method"><option value="">全部</option>{% for key, name in methods.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
-                <label>当时的兵种<select id="class" name="class"><option value="">全部</option>{% for key, name in classes.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+                <label>{{ t('击杀方式') }}<select id="method" name="method"><option value="">{{ t('全部') }}</option>{% for key, name in methods.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+                <label>{{ t('当时的兵种') }}<select id="class" name="class"><option value="">{{ t('全部') }}</option>{% for key, name in classes.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
               </div>
             </details>
             <details class="filter-details">
-              <summary>片头、片尾与预设</summary>
+              <summary>{{ t('片头、片尾与预设') }}</summary>
               <div class="split two">
-                <label>片头（秒）<input name="before" id="before" type="number" value="5" min="0" max="120" step="0.1"></label>
-                <label>片尾（秒）<input name="after" id="after" type="number" value="3" min="0" max="120" step="0.1"></label>
+                <label>{{ t('片头（秒）') }}<input name="before" id="before" type="number" value="5" min="0" max="120" step="0.1"></label>
+                <label>{{ t('片尾（秒）') }}<input name="after" id="after" type="number" value="3" min="0" max="120" step="0.1"></label>
               </div>
-              <label>已保存的预设<select id="preset"><option value="">选择预设</option></select></label>
-              <div class="actions"><button id="save-preset" class="button" type="button">保存当前条件</button><button id="delete-preset" class="text-button" type="button" disabled>删除预设</button></div>
+              <label>{{ t('已保存的预设') }}<select id="preset"><option value="">{{ t('选择预设') }}</option></select></label>
+              <div class="actions"><button id="save-preset" class="button" type="button">{{ t('保存当前条件') }}</button><button id="delete-preset" class="text-button" type="button" disabled>{{ t('删除预设') }}</button></div>
             </details>
             <input id="sort-hidden" name="sort" type="hidden" value="time">
-            <button type="submit" class="button primary search-button" id="submit-search">查询素材</button>
+            <button type="submit" class="button primary search-button" id="submit-search">{{ t('查询素材') }}</button>
           </form>
         </aside>
 
         <div class="main-stack">
           <section class="panel timeline-panel" aria-labelledby="timeline-heading">
             <div class="panel-heading timeline-heading">
-              <div><h2 id="timeline-heading">击杀时间轴</h2><p id="timeline-meta">选择录像与玩家开始查询</p></div>
-              <label class="sr-only" for="timeline-demo">时间轴录像</label>
+              <div><h2 id="timeline-heading">{{ t('击杀时间轴') }}</h2><p id="timeline-meta">{{ t('选择录像与玩家开始查询') }}</p></div>
+              <label class="sr-only" for="timeline-demo">{{ t('时间轴录像') }}</label>
               <select id="timeline-demo" hidden></select>
             </div>
             <div class="timeline-body">
-              <div class="timeline-legend"><span><i class="legend-kill"></i>击杀</span><span><i class="legend-death"></i>阵亡</span><span><i class="legend-clip"></i>当前片段</span></div>
+              <div class="timeline-legend"><span><i class="legend-kill"></i>{{ t('击杀') }}</span><span><i class="legend-death"></i>{{ t('阵亡') }}</span><span><i class="legend-clip"></i>{{ t('当前片段') }}</span></div>
               <div id="timeline-track" class="timeline-track">
                 <div id="tick-grid" class="tick-grid" aria-hidden="true"></div>
                 <div id="timeline-marks"></div>
                 <div id="timeline-segment" class="timeline-segment" hidden></div>
                 <div class="lane-line kill-line" aria-hidden="true"></div><div class="lane-line death-line" aria-hidden="true"></div>
               </div>
-              <div class="timeline-footer"><span id="timeline-info" aria-live="polite">点击时间轴标记查看时间和目标。</span><span id="timeline-unit">DEMO TICK</span></div>
+              <div class="timeline-footer"><span id="timeline-info" aria-live="polite">{{ t('点击时间轴标记查看时间和目标。') }}</span><span id="timeline-unit">DEMO TICK</span></div>
             </div>
           </section>
 
           <div class="review">
             <section class="panel results-panel" aria-labelledby="results-heading">
               <div class="panel-heading">
-                <div class="results-title"><h2 id="results-heading">查询结果</h2><span id="result-count" class="count">0</span></div>
-                <label class="sr-only" for="sort">结果排序</label>
-                <select id="sort"><option value="time">时间顺序</option><option value="kills">击杀数 ↓</option><option value="span">最快达成</option></select>
+                <div class="results-title"><h2 id="results-heading">{{ t('查询结果') }}</h2><span id="result-count" class="count">0</span></div>
+                <label class="sr-only" for="sort">{{ t('结果排序') }}</label>
+                <select id="sort"><option value="time">{{ t('时间顺序') }}</option><option value="kills">{{ t('击杀数 ↓') }}</option><option value="span">{{ t('最快达成') }}</option></select>
               </div>
               <p id="highlight-note" class="highlight-note" role="status" hidden></p>
-              <div id="results" class="result-list" aria-live="polite"><div class="empty">选择玩家后，符合条件的击杀片段会显示在这里。</div></div>
+              <div id="results" class="result-list" aria-live="polite"><div class="empty">{{ t('选择玩家后，符合条件的击杀片段会显示在这里。') }}</div></div>
               <div id="pagination" class="pagination" hidden>
-                <button id="prev" type="button" class="text-button">上一页</button><span id="page-info"></span><button id="next" type="button" class="text-button">下一页</button>
+                <button id="prev" type="button" class="text-button">{{ t('上一页') }}</button><span id="page-info"></span><button id="next" type="button" class="text-button">{{ t('下一页') }}</button>
               </div>
             </section>
 
             <section class="panel detail-panel" id="detail-panel" aria-labelledby="detail-heading">
-              <div class="panel-heading"><h2 id="detail-heading">片段详情</h2><span id="detail-tag" class="count" hidden></span>
-                <button class="button" id="copy-command" type="button" hidden>TF2 回放</button>
+              <div class="panel-heading"><h2 id="detail-heading">{{ t('片段详情') }}</h2><span id="detail-tag" class="count" hidden></span>
+                <button class="button" id="copy-command" type="button" hidden>{{ t('TF2 回放') }}</button>
               </div>
-              <div id="detail-placeholder" class="empty">选择片段后，可以查看逐杀时间、调整入点，或用 DemoUI 定位。</div>
+              <div id="detail-placeholder" class="empty">{{ t('选择片段后，可以查看逐杀时间、调整入点，或用 DemoUI 定位。') }}</div>
               <div id="detail" hidden>
                 <div id="detail-meta" class="detail-meta"></div>
                 <ol id="kill-list" class="kill-list"></ol>
                 <div class="cut-controls">
                   <div class="actions detail-actions">
-                    <button class="button primary" id="save-clip" type="button">收藏片段</button>
-                    <button class="button" id="render-one" type="button">渲染 MP4</button>
-                    <button class="button" id="copy-summary" type="button">复制片段摘要</button>
+                    <button class="button primary" id="save-clip" type="button">{{ t('收藏片段') }}</button>
+                    <button class="button" id="render-one" type="button">{{ t('渲染 MP4') }}</button>
+                    <button class="button" id="copy-summary" type="button">{{ t('复制片段摘要') }}</button>
                   </div>
                   <div class="split two cut-values">
-                    <label>入点 Tick<input id="in-tick" type="number" min="0" step="1"></label>
-                    <label>出点 Tick<input id="out-tick" type="number" min="0" step="1"></label>
+                    <label>{{ t('入点 Tick') }}<input id="in-tick" type="number" min="0" step="1"></label>
+                    <label>{{ t('出点 Tick') }}<input id="out-tick" type="number" min="0" step="1"></label>
                   </div>
                   <div class="trim-grid">
-                    <input type="range" id="in-range" aria-label="拖动调整入点">
-                    <input type="range" id="out-range" aria-label="拖动调整出点">
+                    <input type="range" id="in-range" aria-label="{{ t('拖动调整入点') }}">
+                    <input type="range" id="out-range" aria-label="{{ t('拖动调整出点') }}">
                   </div>
                   <p id="clip-time" class="mono"></p>
                   <div class="actions secondary-actions">
-                    <button class="text-button" id="copy-tick" type="button">复制入点 Tick</button>
-                    <button class="text-button" id="link-open" type="button">关联原始录像</button>
-                    <button class="text-button" id="copy-demo" type="button" hidden>复制录像路径</button>
+                    <button class="text-button" id="copy-tick" type="button">{{ t('复制入点 Tick') }}</button>
+                    <button class="text-button" id="link-open" type="button">{{ t('关联原始录像') }}</button>
+                    <button class="text-button" id="copy-demo" type="button" hidden>{{ t('复制录像路径') }}</button>
                   </div>
                 </div>
               </div>
@@ -191,13 +196,13 @@
 
     <section id="clips-page" hidden aria-labelledby="clips-heading">
       <div class="page-head">
-        <div><h1 id="clips-heading">素材箱</h1><p>管理待录制与已录制的片段，导出录制清单。</p></div>
-        <div class="actions"><button type="button" class="button primary" id="render-batch">批量渲染 MP4</button>
-        <a id="export" class="button" href="/api/clips.csv">导出 CSV</a></div>
+        <div><h1 id="clips-heading">{{ t('素材箱') }}</h1><p>{{ t('管理待录制与已录制的片段，导出录制清单。') }}</p></div>
+        <div class="actions"><button type="button" class="button primary" id="render-batch">{{ t('批量渲染 MP4') }}</button>
+        <a id="export" class="button" href="/api/clips.csv">{{ t('导出 CSV') }}</a></div>
       </div>
       <section class="panel saved-panel">
-        <div class="panel-heading"><h2>收藏片段</h2><label class="sr-only" for="status-filter">录制状态</label>
-          <select id="status-filter"><option value="">全部状态</option><option value="queued">待录制</option><option value="recorded">已录制</option></select>
+        <div class="panel-heading"><h2>{{ t('收藏片段') }}</h2><label class="sr-only" for="status-filter">{{ t('录制状态') }}</label>
+          <select id="status-filter"><option value="">{{ t('全部状态') }}</option><option value="queued">{{ t('待录制') }}</option><option value="recorded">{{ t('已录制') }}</option></select>
         </div>
         <div id="saved-list" aria-live="polite"></div>
       </section>
@@ -205,39 +210,39 @@
 
     <section id="renders-page" hidden aria-labelledby="renders-heading">
       <div class="page-head">
-        <div><h1 id="renders-heading">视频渲染</h1><p>击杀片段默认跟随击杀者。直接录制整份 DEM 时保留原始视角。</p></div>
-        <button id="render-pick" type="button" class="button primary">从素材箱选择</button>
+        <div><h1 id="renders-heading">{{ t('视频渲染') }}</h1><p>{{ t('击杀片段默认跟随击杀者。直接录制整份 DEM 时保留原始视角。') }}</p></div>
+        <button id="render-pick" type="button" class="button primary">{{ t('从素材箱选择') }}</button>
       </div>
       <p class="error" id="render-problem" role="alert"></p>
-      <div id="warm-banner" hidden>后台 TF2 已就绪，空闲 90 秒后自动退出。<button id="warm-stop" class="button" type="button">立即退出后台 TF2</button></div>
+      <div id="warm-banner" hidden>{{ t('后台 TF2 已就绪，空闲 90 秒后自动退出。') }}<button id="warm-stop" class="button" type="button">{{ t('立即退出后台 TF2') }}</button></div>
       <section class="panel">
-        <div class="panel-heading"><h2>渲染队列与成片</h2><button type="button" class="text-button" id="render-refresh">刷新</button></div>
+        <div class="panel-heading"><h2>{{ t('渲染队列与成片') }}</h2><button type="button" class="text-button" id="render-refresh">{{ t('刷新') }}</button></div>
         <div id="movie-filters">
-          <label>搜索视频<input type="search" id="movie-query" placeholder="视频名、原录像名、备注或 Tick"></label>
-          <label>状态<select id="movie-state"><option value="">全部状态</option><option value="done">已完成</option><option value="active">排队和录制中</option><option value="failed">失败</option><option value="cancelled">已取消</option></select></label>
-          <label>排序<select id="movie-order"><option value="recent">最新优先</option><option value="size">文件最大</option><option value="duration">时长最长</option><option value="name">名称顺序</option></select></label>
-          <button class="text-button" type="button" id="movie-reset">清空筛选</button>
+          <label>{{ t('搜索视频') }}<input type="search" id="movie-query" placeholder="{{ t('视频名、原录像名、备注或 Tick') }}"></label>
+          <label>{{ t('状态') }}<select id="movie-state"><option value="">{{ t('全部状态') }}</option><option value="done">{{ t('已完成') }}</option><option value="active">{{ t('排队和录制中') }}</option><option value="failed">{{ t('失败') }}</option><option value="cancelled">{{ t('已取消') }}</option></select></label>
+          <label>{{ t('排序') }}<select id="movie-order"><option value="recent">{{ t('最新优先') }}</option><option value="size">{{ t('文件最大') }}</option><option value="duration">{{ t('时长最长') }}</option><option value="name">{{ t('名称顺序') }}</option></select></label>
+          <button class="text-button" type="button" id="movie-reset">{{ t('清空筛选') }}</button>
         </div>
         <p id="movie-total" role="status"></p>
         <div id="render-list"></div>
       </section>
-      <div class="output-line"><p id="render-location"></p><button class="text-button" type="button" data-storage>修改目录</button></div>
+      <div class="output-line"><p id="render-location"></p><button class="text-button" type="button" data-storage>{{ t('修改目录') }}</button></div>
     </section>
     <section id="demos-page" aria-labelledby="demos-heading"{% if page != 'demos' %} hidden{% endif %}>
       <div class="page-head">
-        <div><h1 id="demos-heading">Demo 管理</h1><p>查找录像、检查源文件位置，或将录像送入素材查询。</p></div>
+        <div><h1 id="demos-heading">{{ t('Demo 管理') }}</h1><p>{{ t('查找录像、检查源文件位置，或将录像送入素材查询。') }}</p></div>
         <span id="demo-summary" class="library-count" aria-live="polite"></span>
       </div>
       <section class="panel demo-parse-panel" aria-labelledby="demo-parse-heading">
-        <div class="panel-heading"><h2 id="demo-parse-heading">解析 Demo</h2></div>
+        <div class="panel-heading"><h2 id="demo-parse-heading">{{ t('解析 Demo') }}</h2></div>
         <div class="demo-parse-inputs">
           <form id="demo-parse-files">
-            <label>选择 .dem 文件<input name="demos" type="file" accept=".dem" multiple required></label>
-            <button type="submit" class="button primary">解析所选文件</button>
+            <label>{{ t('选择 .dem 文件') }}<input name="demos" type="file" accept=".dem" multiple required></label>
+            <button type="submit" class="button primary">{{ t('解析所选文件') }}</button>
           </form>
           <form id="demo-parse-path">
-            <label>本地路径<input name="path" placeholder="输入 .dem 文件或目录的完整路径" required></label>
-            <button type="submit" class="button">解析本地路径</button>
+            <label>{{ t('本地路径') }}<input name="path" placeholder="{{ t('输入 .dem 文件或目录的完整路径') }}" required></label>
+            <button type="submit" class="button">{{ t('解析本地路径') }}</button>
           </form>
         </div>
         <div id="demo-parse-feedback" class="demo-parse-feedback" hidden>
@@ -246,97 +251,97 @@
         </div>
       </section>
       <details id="tick-lookup" class="panel">
-        <summary>只记得 Tick？反查录像</summary>
-        <p>在已解析的录像中查找击杀时刻和按片头推算的入点。手动调整的入点可能查不到。</p>
+        <summary>{{ t('只记得 Tick？反查录像') }}</summary>
+        <p>{{ t('在已解析的录像中查找击杀时刻和按片头推算的入点。手动调整的入点可能查不到。') }}</p>
         <form id="lookup-form">
-          <label>入点或击杀 Tick<input name="tick" type="number" min="0" step="1" required placeholder="例如 19326"></label>
-          <label>片头（秒）<input name="before" type="number" min="0" max="120" value="5" step="0.1" required></label>
-          <button class="button" type="submit">反查录像</button>
+          <label>{{ t('入点或击杀 Tick') }}<input name="tick" type="number" min="0" step="1" required placeholder="{{ t('例如 19326') }}"></label>
+          <label>{{ t('片头（秒）') }}<input name="before" type="number" min="0" max="120" value="5" step="0.1" required></label>
+          <button class="button" type="submit">{{ t('反查录像') }}</button>
         </form>
         <p id="lookup-message" class="form-message" role="status"></p>
         <ul id="lookup-results"></ul>
       </details>
       <section class="panel" aria-labelledby="demo-library-heading">
-        <div class="panel-heading"><h2 id="demo-library-heading">录像库</h2><button id="demo-refresh" class="text-button" type="button">刷新状态</button></div>
+        <div class="panel-heading"><h2 id="demo-library-heading">{{ t('录像库') }}</h2><button id="demo-refresh" class="text-button" type="button">{{ t('刷新状态') }}</button></div>
         <div class="demo-toolbar">
-          <label>搜索录像<input id="demo-search" type="search" placeholder="文件名、地图或录制者"></label>
-          <label>源文件<select id="demo-status">
-            <option value="">全部状态</option><option value="linked">已关联</option>
-            <option value="missing">文件缺失</option><option value="unlinked">未关联</option>
+          <label>{{ t('搜索录像') }}<input id="demo-search" type="search" placeholder="{{ t('文件名、地图或录制者') }}"></label>
+          <label>{{ t('源文件') }}<select id="demo-status">
+            <option value="">{{ t('全部状态') }}</option><option value="linked">{{ t('已关联') }}</option>
+            <option value="missing">{{ t('文件缺失') }}</option><option value="unlinked">{{ t('未关联') }}</option>
           </select></label>
-          <label>排序<select id="demo-sort">
-            <option value="name-desc">文件名 ↓</option><option value="name-asc">文件名 ↑</option>
-            <option value="duration">时长 ↓</option><option value="size">文件大小 ↓</option>
+          <label>{{ t('排序') }}<select id="demo-sort">
+            <option value="name-desc">{{ t('文件名 ↓') }}</option><option value="name-asc">{{ t('文件名 ↑') }}</option>
+            <option value="duration">{{ t('时长 ↓') }}</option><option value="size">{{ t('文件大小 ↓') }}</option>
           </select></label>
         </div>
         <div class="demo-bulk">
-          <label class="demo-check"><input id="demo-select-all" type="checkbox"> 选择当前页</label>
-          <span id="demo-selection" aria-live="polite">已选 0 份</span>
-          <button id="demo-reparse-selected" class="button" type="button" disabled>重新解析所选</button>
-          <button id="demo-remove" class="button danger" type="button" disabled>移除索引</button>
+          <label class="demo-check"><input id="demo-select-all" type="checkbox"> {{ t('选择当前页') }}</label>
+          <span id="demo-selection" aria-live="polite">{{ t('已选 0 份') }}</span>
+          <button id="demo-reparse-selected" class="button" type="button" disabled>{{ t('重新解析所选') }}</button>
+          <button id="demo-remove" class="button danger" type="button" disabled>{{ t('移除索引') }}</button>
         </div>
         <div id="demo-list" class="demo-list" aria-busy="true">
-          <div class="empty">正在读取录像库。</div>
+          <div class="empty">{{ t('正在读取录像库。') }}</div>
         </div>
         <div id="demo-pagination" class="pagination" hidden>
-          <button id="demo-prev" type="button" class="text-button">上一页</button>
+          <button id="demo-prev" type="button" class="text-button">{{ t('上一页') }}</button>
           <span id="demo-page-info"></span>
-          <button id="demo-next" type="button" class="text-button">下一页</button>
+          <button id="demo-next" type="button" class="text-button">{{ t('下一页') }}</button>
         </div>
       </section>
     </section>
   </main>
 
   <dialog id="playback-dialog" aria-labelledby="playback-title">
-    <div class="panel-heading"><h2 id="playback-title">TF2 回放 · DemoUI</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="playback-title">{{ t('TF2 回放 · DemoUI') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <div class="dialog-body">
       <strong id="playback-name"></strong>
       <form class="playback-step" id="quick-play">
-        <label>播放起点 Tick<input id="quick-tick" type="number" step="1" min="0" required></label>
-        <button class="button primary" id="quick-start" type="submit">在 TF2 中跳到此处</button>
-        <label id="quick-option"><input id="quick-player" type="checkbox" checked> 跟随击杀者的观战视角</label>
+        <label>{{ t('播放起点 Tick') }}<input id="quick-tick" type="number" step="1" min="0" required></label>
+        <button class="button primary" id="quick-start" type="submit">{{ t('在 TF2 中跳到此处') }}</button>
+        <label id="quick-option"><input id="quick-player" type="checkbox" checked> {{ t('跟随击杀者的观战视角') }}</label>
         <p id="quick-status" role="status"></p>
       </form>
       <div class="playback-step">
-        <h3>1. 在 TF2 按 Shift + F2，点 Load</h3>
-        <p id="playback-message" role="status">正在查找录像路径。</p>
+        <h3>{{ t('1. 在 TF2 按 Shift + F2，点 Load') }}</h3>
+        <p id="playback-message" role="status">{{ t('正在查找录像路径。') }}</p>
         <code id="playback-file" hidden></code>
-        <button id="copy-playback-source" class="button" type="button" hidden>复制录像路径</button>
+        <button id="copy-playback-source" class="button" type="button" hidden>{{ t('复制录像路径') }}</button>
       </div>
       <div class="playback-step">
-        <h3>2. 等画面开始播放，输入数字并点 Goto</h3>
+        <h3>{{ t('2. 等画面开始播放，输入数字并点 Goto') }}</h3>
         <p id="playback-context"></p>
         <div id="playback-points"></div>
-        <p>看面板上的当前 Tick 是否到达目标。若已到达但画面暂停，点 Resume 或播放键。若已显示 Completed demo，请重新 Load。</p>
+        <p>{{ t('看面板上的当前 Tick 是否到达目标。若已到达但画面暂停，点 Resume 或播放键。若已显示 Completed demo，请重新 Load。') }}</p>
       </div>
       <details id="console-options" class="playback-step">
-        <summary>使用控制台命令</summary>
+        <summary>{{ t('使用控制台命令') }}</summary>
         <code id="playback-load" hidden></code>
-        <button id="copy-playback-load" class="button" type="button" hidden>复制载入命令</button>
-        <p>等控制台出现 <code>Playing demo from</code> 或画面开始播放，再单独执行下方命令。它会跳到入点并暂停，用 <code>demo_resume</code> 继续播放。</p>
+        <button id="copy-playback-load" class="button" type="button" hidden>{{ t('复制载入命令') }}</button>
+        <p>{{ t('等控制台出现') }} <code>Playing demo from</code> {{ t('或画面开始播放，再单独执行下方命令。它会跳到入点并暂停，用') }} <code>demo_resume</code> {{ t('继续播放。') }}</p>
         <code id="playback-seek"></code>
-        <button id="copy-playback-seek" class="button" type="button">复制跳转命令</button>
+        <button id="copy-playback-seek" class="button" type="button">{{ t('复制跳转命令') }}</button>
       </details>
       <p id="playback-feedback" role="status"></p>
     </div>
   </dialog>
 
   <dialog id="import-dialog" aria-labelledby="import-title">
-    <div class="panel-heading"><h2 id="import-title">导入录像</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="import-title">{{ t('导入录像') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <div class="dialog-body">
       <form id="upload-form">
-        <label>拖放或选择 .dem 文件<input id="uploads" name="demos" type="file" accept=".dem" multiple required></label>
-        <button class="button primary" type="submit">导入所选文件</button>
+        <label>{{ t('拖放或选择 .dem 文件') }}<input id="uploads" name="demos" type="file" accept=".dem" multiple required></label>
+        <button class="button primary" type="submit">{{ t('导入所选文件') }}</button>
       </form>
       <form id="path-form">
-        <label>本地路径<input name="path" placeholder="Demo 或文件夹的完整路径" required></label>
-        <button class="button" type="submit">导入路径</button>
+        <label>{{ t('本地路径') }}<input name="path" placeholder="{{ t('Demo 或文件夹的完整路径') }}" required></label>
+        <button class="button" type="submit">{{ t('导入路径') }}</button>
       </form>
       <details>
-        <summary>迁移 TF2 Demo Analyzer 历史库</summary>
+        <summary>{{ t('迁移 TF2 Demo Analyzer 历史库') }}</summary>
         <form id="legacy-form">
-          <label>旧库路径<input name="path" placeholder="tf_demo.db 的完整路径" required></label>
-          <button class="button" type="submit">迁移历史库</button>
+          <label>{{ t('旧库路径') }}<input name="path" placeholder="{{ t('tf_demo.db 的完整路径') }}" required></label>
+          <button class="button" type="submit">{{ t('迁移历史库') }}</button>
         </form>
       </details>
       <p class="form-message" id="import-message" aria-live="polite"></p>
@@ -344,15 +349,15 @@
   </dialog>
 
   <dialog id="demo-dialog" aria-labelledby="demo-dialog-title">
-    <div class="panel-heading"><h2 id="demo-dialog-title">录像详情</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="demo-dialog-title">{{ t('录像详情') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <div class="dialog-body">
       <strong id="demo-dialog-name"></strong>
       <dl id="demo-dialog-info" class="demo-metadata"></dl>
       <div class="actions">
-        <button id="demo-copy-path" class="button" type="button">复制路径</button>
-        <button id="demo-reparse" class="button" type="button">重新解析</button>
-        <button id="demo-link" class="button" type="button">关联原始录像</button>
-        <button id="demo-remove-one" class="text-button danger" type="button">移除索引</button>
+        <button id="demo-copy-path" class="button" type="button">{{ t('复制路径') }}</button>
+        <button id="demo-reparse" class="button" type="button">{{ t('重新解析') }}</button>
+        <button id="demo-link" class="button" type="button">{{ t('关联原始录像') }}</button>
+        <button id="demo-remove-one" class="text-button danger" type="button">{{ t('移除索引') }}</button>
       </div>
       <p class="form-message" id="demo-dialog-message" aria-live="polite"></p>
     </div>
@@ -360,124 +365,124 @@
 
   <dialog id="demo-remove-dialog" aria-labelledby="demo-remove-title">
     <form id="demo-remove-form">
-      <div class="panel-heading"><h2 id="demo-remove-title">移除录像索引</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+      <div class="panel-heading"><h2 id="demo-remove-title">{{ t('移除录像索引') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
       <div class="dialog-body">
         <p id="demo-remove-description"></p>
         <p class="form-message" id="demo-remove-message" aria-live="polite"></p>
-        <button class="button danger" type="submit">确认移除索引</button>
+        <button class="button danger" type="submit">{{ t('确认移除索引') }}</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="link-dialog" aria-labelledby="link-title">
     <form id="link-form">
-      <div class="panel-heading"><h2 id="link-title">关联原始录像</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+      <div class="panel-heading"><h2 id="link-title">{{ t('关联原始录像') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
       <div class="dialog-body">
-        <label>原始 .dem 路径<input name="path" required></label>
-        <p>关联时会核对文件内容，并为旧记录补齐可读取的字段。</p>
+        <label>{{ t('原始 .dem 路径') }}<input name="path" required></label>
+        <p>{{ t('关联时会核对文件内容，并为旧记录补齐可读取的字段。') }}</p>
         <p class="form-message" id="link-message" aria-live="polite"></p>
-        <button class="button primary" type="submit">关联录像</button>
+        <button class="button primary" type="submit">{{ t('关联录像') }}</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="preset-dialog" aria-labelledby="preset-title">
     <form id="preset-form">
-      <div class="panel-heading"><h2 id="preset-title">保存查询预设</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+      <div class="panel-heading"><h2 id="preset-title">{{ t('保存查询预设') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
       <div class="dialog-body">
-        <label>预设名称<input name="name" maxlength="48" required></label>
+        <label>{{ t('预设名称') }}<input name="name" maxlength="48" required></label>
         <p class="form-message" id="preset-message" aria-live="polite"></p>
-        <button class="button primary" type="submit">保存预设</button>
+        <button class="button primary" type="submit">{{ t('保存预设') }}</button>
       </div>
     </form>
   </dialog>
   <dialog id="render-dialog" aria-labelledby="render-title">
-    <div class="panel-heading"><h2 id="render-title">渲染 MP4</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="render-title">{{ t('渲染 MP4') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <form class="dialog-body" id="render-form">
-      <p>同一录像、同一视角的片段按时间合并，重叠画面只录一次。</p>
+      <p>{{ t('同一录像、同一视角的片段按时间合并，重叠画面只录一次。') }}</p>
       <div id="render-selection"></div>
       <div id="movie-camera">
-        <label>录制视角<select id="movie-view"><option value="player">跟随每段击杀者</option><option value="original">保留录像原始视角</option></select></label>
+        <label>{{ t('录制视角') }}<select id="movie-view"><option value="player">{{ t('跟随每段击杀者') }}</option><option value="original">{{ t('保留录像原始视角') }}</option></select></label>
         <p id="view-hint"></p>
       </div>
       <div class="split two" id="render-range" hidden>
-        <label>入点 Tick<input type="number" id="movie-in" min="0" step="1" required></label>
-        <label>出点 Tick<input type="number" id="movie-out" min="1" step="1" required></label>
+        <label>{{ t('入点 Tick') }}<input type="number" id="movie-in" min="0" step="1" required></label>
+        <label>{{ t('出点 Tick') }}<input type="number" id="movie-out" min="1" step="1" required></label>
       </div>
-      <button type="button" class="text-button" id="render-full" hidden>使用整份录像的时间范围</button>
+      <button type="button" class="text-button" id="render-full" hidden>{{ t('使用整份录像的时间范围') }}</button>
       <div class="split two">
-        <label>画面尺寸<select id="render-height"><option value="720">1280 × 720</option><option value="1080" selected>1920 × 1080</option><option value="1440">2560 × 1440</option></select></label>
-        <label>帧率<select id="render-fps"><option>30</option><option selected>60</option><option>120</option></select></label>
+        <label>{{ t('画面尺寸') }}<select id="render-height"><option value="720">1280 × 720</option><option value="1080" selected>1920 × 1080</option><option value="1440">2560 × 1440</option></select></label>
+        <label>{{ t('帧率') }}<select id="render-fps"><option>30</option><option selected>60</option><option>120</option></select></label>
       </div>
-      <p id="session-note" role="status">优先使用已打开的 TF2。请保持在主菜单或本地回放中。</p>
+      <p id="session-note" role="status">{{ t('优先使用已打开的 TF2。请保持在主菜单或本地回放中。') }}</p>
       <div class="render-options">
-        <label><input id="render-audio" type="checkbox" checked> 保留游戏声音</label>
-        <label><input id="render-chat" type="checkbox" checked> 隐藏聊天</label>
-        <label><input id="render-hud" type="checkbox"> 隐藏 HUD（含击杀提示）</label>
-        <label><input id="render-background" type="checkbox" checked> 后台录制（仅新启动的 TF2）</label>
-        <label><input id="render-warm" type="checkbox" checked> 保留后台 TF2 90 秒，加快下次录制</label>
-        <label><input id="render-fast-seek" type="checkbox"> 加快长距离 Tick 定位（实验性）</label>
-        <label id="merge-label"><input id="render-merge" type="checkbox"> 按录像和视角首次出现顺序另存合集</label>
+        <label><input id="render-audio" type="checkbox" checked> {{ t('保留游戏声音') }}</label>
+        <label><input id="render-chat" type="checkbox" checked> {{ t('隐藏聊天') }}</label>
+        <label><input id="render-hud" type="checkbox"> {{ t('隐藏 HUD（含击杀提示）') }}</label>
+        <label><input id="render-background" type="checkbox" checked> {{ t('后台录制（仅新启动的 TF2）') }}</label>
+        <label><input id="render-warm" type="checkbox" checked> {{ t('保留后台 TF2 90 秒，加快下次录制') }}</label>
+        <label><input id="render-fast-seek" type="checkbox"> {{ t('加快长距离 Tick 定位（实验性）') }}</label>
+        <label id="merge-label"><input id="render-merge" type="checkbox"> {{ t('按录像和视角首次出现顺序另存合集') }}</label>
       </div>
-        <p id="render-seek-note" hidden>仅在跳过至少 5 秒回放时临时解除固定帧率，录制前恢复所选 FPS。若遇到音画异常，请取消勾选重试。</p>
+        <p id="render-seek-note" hidden>{{ t('仅在跳过至少 5 秒回放时临时解除固定帧率，录制前恢复所选 FPS。若遇到音画异常，请取消勾选重试。') }}</p>
         <p id="render-estimate"></p>
-      <div class="output-line"><p id="movie-output"></p><button class="text-button" type="button" data-storage>修改目录</button></div>
+      <div class="output-line"><p id="movie-output"></p><button class="text-button" type="button" data-storage>{{ t('修改目录') }}</button></div>
       <p class="form-message error" id="render-error" role="alert"></p>
-      <button type="submit" class="button primary" id="render-submit">开始渲染</button>
+      <button type="submit" class="button primary" id="render-submit">{{ t('开始渲染') }}</button>
     </form>
   </dialog>
   <dialog id="movie-manage" aria-labelledby="movie-heading">
-    <div class="panel-heading"><h2 id="movie-heading">编辑视频</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="movie-heading">{{ t('编辑视频') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <form class="dialog-body" id="movie-form">
       <div id="movie-fields">
-        <label>视频名称<input id="movie-title" required maxlength="160"></label>
-        <label>备注<textarea id="movie-note" rows="4" maxlength="1000" placeholder="记录精彩时刻、剪辑用途等"></textarea></label>
-        <p>改名会同步修改本机 MP4 文件名和下载名称。已在剪辑软件中使用的文件可能需要重新关联。</p>
+        <label>{{ t('视频名称') }}<input id="movie-title" required maxlength="160"></label>
+        <label>{{ t('备注') }}<textarea id="movie-note" rows="4" maxlength="1000" placeholder="{{ t('记录精彩时刻、剪辑用途等') }}"></textarea></label>
+        <p>{{ t('改名会同步修改本机 MP4 文件名和下载名称。已在剪辑软件中使用的文件可能需要重新关联。') }}</p>
       </div>
       <strong id="movie-warning" hidden></strong>
       <p id="movie-file"></p>
       <p id="movie-error" class="error" role="alert"></p>
-      <div class="actions"><button class="button" type="button" data-close>取消</button><button class="button primary" id="movie-confirm" type="submit">保存修改</button></div>
+      <div class="actions"><button class="button" type="button" data-close>{{ t('取消') }}</button><button class="button primary" id="movie-confirm" type="submit">{{ t('保存修改') }}</button></div>
     </form>
   </dialog>
   <dialog id="storage-dialog" aria-labelledby="storage-title">
-    <div class="panel-heading"><h2 id="storage-title">存储设置</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="storage-title">{{ t('存储设置') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <form class="dialog-body" id="storage-form">
       <section id="storage-library">
-        <div class="folder-title"><label for="data-path">素材库目录</label>
-          <button type="button" class="text-button" data-folder="data" data-action="open">打开当前目录</button></div>
+        <div class="folder-title"><label for="data-path">{{ t('素材库目录') }}</label>
+          <button type="button" class="text-button" data-folder="data" data-action="open">{{ t('打开当前目录') }}</button></div>
         <div class="folder-row">
           <input type="text" id="data-path" required spellcheck="false" autocomplete="off">
-          <button class="button" type="button" data-folder="data" data-action="browse">浏览…</button>
+          <button class="button" type="button" data-folder="data" data-action="browse">{{ t('浏览…') }}</button>
         </div>
-        <p>保存索引、收藏、预设和上传的 DEM。本地路径导入的原始录像留在原处。</p>
+        <p>{{ t('保存索引、收藏、预设和上传的 DEM。本地路径导入的原始录像留在原处。') }}</p>
         <div id="copy-option" hidden>
-          <label><input type="checkbox" checked id="copy-library"> 复制当前素材库和上传的 DEM，保留原库</label>
+          <label><input type="checkbox" checked id="copy-library"> {{ t('复制当前素材库和上传的 DEM，保留原库') }}</label>
           <p id="switch-note"></p>
         </div>
       </section>
       <section>
-        <div class="folder-title"><label for="video-path">视频保存目录</label>
-          <button type="button" class="text-button" data-folder="video" data-action="open">打开当前目录</button></div>
+        <div class="folder-title"><label for="video-path">{{ t('视频保存目录') }}</label>
+          <button type="button" class="text-button" data-folder="video" data-action="open">{{ t('打开当前目录') }}</button></div>
         <div class="folder-row">
           <input type="text" id="video-path" required spellcheck="false" autocomplete="off">
-          <button class="button" type="button" data-folder="video" data-action="browse">浏览…</button>
+          <button class="button" type="button" data-folder="video" data-action="browse">{{ t('浏览…') }}</button>
         </div>
-        <p>新 MP4 和渲染记录将保存到这里。已有成片留在原目录，仍可在「视频渲染」中管理。</p>
+        <p>{{ t('新 MP4 和渲染记录将保存到这里。已有成片留在原目录，仍可在「视频渲染」中管理。') }}</p>
       </section>
       <p id="storage-message" role="status"></p>
       <div class="actions">
-        <button type="button" class="text-button" id="storage-default">恢复默认路径</button>
-        <button class="button" type="button" data-close>取消</button>
-        <button type="submit" class="button primary" id="storage-save">保存设置</button>
+        <button type="button" class="text-button" id="storage-default">{{ t('恢复默认路径') }}</button>
+        <button class="button" type="button" data-close>{{ t('取消') }}</button>
+        <button type="submit" class="button primary" id="storage-save">{{ t('保存设置') }}</button>
       </div>
     </form>
   </dialog>
   <dialog id="video-dialog" aria-labelledby="video-title">
-    <div class="panel-heading"><h2 id="video-title">视频预览</h2><button class="icon-button" aria-label="关闭" type="button" data-close>×</button></div>
+    <div class="panel-heading"><h2 id="video-title">{{ t('视频预览') }}</h2><button class="icon-button" aria-label="{{ t('关闭') }}" type="button" data-close>×</button></div>
     <video id="video-player" controls playsinline></video>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
-  <script type="application/json" id="dictionary">{{ {'classes': classes, 'methods': methods, 'highlights': highlights}|tojson }}</script>
+  <script type="application/json" id="dictionary">{{ {'messages': messages, 'classes': classes, 'methods': methods, 'highlights': highlights}|tojson }}</script>
 </body>
 </html>

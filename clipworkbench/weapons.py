@@ -1,8 +1,10 @@
-"""Resolve Team Fortress 2 death-event identifiers to bilingual weapon names."""
+"""Resolve Team Fortress 2 death-event identifiers to localized weapon names."""
 
 import json
 from pathlib import Path
 from urllib.parse import quote
+
+from .i18n import translate
 
 _CATALOG = json.loads(Path(__file__).with_name("weapon_catalog.json").read_text(encoding="utf-8"))
 _NAMES = _CATALOG["names"]
@@ -36,3 +38,30 @@ def lookup_weapon(raw_weapon: str, log_weapon: str = "", item_id: int | None = N
         return {"zh": zh, "en": en, "wiki": wiki, "key": key}
     identifier = (log_weapon or raw_weapon or "").strip() or "未知武器"
     return {"zh": identifier, "en": "", "wiki": None, "key": identifier.casefold()}
+
+
+def display_name(names, locale):
+    key = names["key"]
+    if key not in _NAMES:
+        return translate(names["zh"], locale=locale) if key == "未知武器" else names["zh"]
+    if locale == "zh-CN":
+        return names["zh"]
+    if locale == "en":
+        return names["en"]
+    index = _CATALOG["localized_languages"].index(locale)
+    return _CATALOG["localized"][key][index]
+
+
+def localized_wiki(url, locale):
+    if not url or locale == "zh-CN":
+        return url
+    return url.removesuffix("/zh-hans") + ("" if locale == "en" else "/" + locale)
+
+
+def weapon_option(names, locale):
+    label = display_name(names, locale)
+    result = {"label": label, "en": names["en"]}
+    if names["key"] in _NAMES:
+        aliases = [names["zh"], *_CATALOG["localized"][names["key"]]]
+        result["aliases"] = [alias for alias in aliases if alias != label]
+    return result

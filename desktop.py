@@ -8,15 +8,15 @@ import tkinter as tk
 import webbrowser
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 
 from werkzeug.serving import make_server
 
-from clipworkbench import library, render
+from clipworkbench import i18n, library, render
 from clipworkbench.web import create_app
 
 TITLE = "TF2 剪辑台"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 BG, FG, MUTED, ACCENT, FIELD = "#171f1e", "#ecf2ef", "#b1c2bc", "#87e2c2", "#293735"
 FONT = "Microsoft YaHei UI"
 
@@ -56,21 +56,53 @@ def label(parent, text, size=10, color=MUTED, bold=False):
 
 
 def launch(root, url, app, open_browser):
-    root.title(TITLE)
+    preference = app.extensions["language"]
+    labels = []
+
+    def t(key):
+        return i18n.translate(key, locale=preference.value)
+
+    def localized(widget):
+        labels.append((widget, widget.cget("text")))
+        return widget
+
+    def change_language(_event):
+        try:
+            preference.set(list(i18n.LANGUAGES)[picker.current()])
+        except ValueError as error:
+            messagebox.showerror(t(TITLE), t(str(error)), parent=root)
+        update_language()
+
+    def update_language():
+        root.title(t(TITLE))
+        picker.set(i18n.LANGUAGES[preference.value])
+        family = {"en": "Segoe UI", "ko": "Malgun Gothic", "ja": "Yu Gothic UI"}.get(preference.value, FONT)
+        for widget, key in labels:
+            font = root.tk.splitlist(widget.cget("font"))
+            widget.configure(text=t(key), font=(family, *font[1:]))
+        status.configure(font=(family, 10))
+        status.configure(text=t(busy() or "关闭此窗口即可退出剪辑台。"))
+
     root.configure(bg=BG, padx=24, pady=22)
     root.resizable(False, False)
     icon = library.PROJECT / "assets/workbench.ico"
     if icon.exists():
         root.iconbitmap(str(icon))
-    label(root, "TF2   /   CLIP WORKBENCH      v" + VERSION, 10, ACCENT, True).pack(fill="x")
-    label(root, "TF2 剪辑台", 21, FG, True).pack(fill="x", pady=(4, 0))
-    label(root, "剪辑台已在本机运行。使用期间请保留此窗口。").pack(fill="x", pady=(3, 12))
+    top = tk.Frame(root, bg=BG)
+    top.pack(fill="x")
+    label(top, "TF2   /   CLIP WORKBENCH      v" + VERSION, 10, ACCENT, True).pack(side="left")
+    picker = ttk.Combobox(top, values=list(i18n.LANGUAGES.values()), state="readonly", width=11,
+                          font=(FONT, 10))
+    picker.bind("<<ComboboxSelected>>", change_language)
+    picker.pack(side="right", padx=(16, 0))
+    localized(label(root, "TF2 剪辑台", 21, FG, True)).pack(fill="x", pady=(4, 0))
+    localized(label(root, "剪辑台已在本机运行。使用期间请保留此窗口。")).pack(fill="x", pady=(3, 12))
     address = tk.Entry(root, width=45, readonlybackground=FIELD, fg=FG, relief="flat",
                        font=("Consolas", 11), selectbackground=ACCENT, selectforeground=BG)
     address.insert(0, url)
     address.configure(state="readonly")
     address.pack(fill="x", ipady=8)
-    button(root, "打开剪辑台", lambda: webbrowser.open(url), True).pack(fill="x", pady=(12, 8))
+    localized(button(root, "打开剪辑台", lambda: webbrowser.open(url), True)).pack(fill="x", pady=(12, 8))
     row = tk.Frame(root, bg=BG)
     row.pack(fill="x")
     for i, (title, action) in enumerate([
@@ -79,14 +111,14 @@ def launch(root, url, app, open_browser):
         ("许可说明", lambda: os.startfile(library.PROJECT / "NOTICES.txt")),
     ]):
         row.columnconfigure(i, weight=1)
-        button(row, title, action).grid(row=0, column=i, sticky="ew", padx=(8 if i else 0, 0))
+        localized(button(row, title, action)).grid(row=0, column=i, sticky="ew", padx=(8 if i else 0, 0))
     status = label(root, "关闭此窗口即可退出剪辑台。")
     status.pack(fill="x", pady=(16, 0))
     renders = app.extensions["renders"]
 
     def choose_directory(folder):
         # Tk dispatches this dialog to the launcher's event loop even for a web request.
-        return filedialog.askdirectory(parent=root, initialdir=str(folder), title="选择存储目录")
+        return filedialog.askdirectory(parent=root, initialdir=str(folder), title=t("选择存储目录"))
 
     app.extensions["choose_directory"] = choose_directory
 
@@ -100,18 +132,22 @@ def launch(root, url, app, open_browser):
         return ""
 
     def refresh():
-        status.configure(text=busy() or "关闭此窗口即可退出剪辑台。")
+        if picker.get() != i18n.LANGUAGES[preference.value]:
+            update_language()
+        else:
+            status.configure(text=t(busy() or "关闭此窗口即可退出剪辑台。"))
         root.after(1200, refresh)
 
     def close():
         if root.grab_current():
             root.grab_current().lift()
         elif notice := busy():
-            messagebox.showinfo(TITLE, notice, parent=root)
+            messagebox.showinfo(t(TITLE), t(notice), parent=root)
         else:
             root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", close)
+    update_language()
     refresh()
     root.deiconify()
     if open_browser:
@@ -163,4 +199,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        ctypes.windll.user32.MessageBoxW(None, "剪辑台无法启动。\n" + str(exc), TITLE, 0x10)
+        language = i18n.Preference(data_root() / "workbench.sqlite3").value
+        reason = i18n.translate("剪辑台无法启动。\n", locale=language) + i18n.message(str(exc), language)
+        ctypes.windll.user32.MessageBoxW(None, reason, i18n.translate(TITLE, locale=language), 0x10)

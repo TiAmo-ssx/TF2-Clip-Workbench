@@ -34,8 +34,8 @@ function estimateMovies() {
     demos.get(key).push(clip);
   }
   $("view-hint").textContent = targets.size ?
-    "观战跟随 " + [...targets].join("、") + "。个人 DEM 可能缺少手模或远处画面。会按可见范围缩短前后留白，缺失击杀时停止并提示。建议隐藏 HUD。" :
-    "将使用原始录像视角。";
+    t("观战跟随 {0}。个人 DEM 可能缺少手模或远处画面。会按可见范围缩短前后留白，缺失击杀时停止并提示。建议隐藏 HUD。", [...targets].join(listSeparator)) :
+    t("将使用原始录像视角。");
   let duration = 0, count = 0;
   for (const clips of demos.values()) {
     let last = -1;
@@ -47,22 +47,22 @@ function estimateMovies() {
   }
   $("merge-label").hidden = demos.size < 2;
   $("render-submit").disabled = submittingRender || invalid || !picked.length || picked.length > renderLimit;
-  $("render-estimate").textContent = invalid ? "单段至少需要 0.25 秒，请调整范围。" :
-    picked.length > renderLimit ? "每次最多 " + renderLimit + " 段，请减少选择。" :
-    `已选 ${picked.length} 段 · 去重后 ${count} 段 · 约 ${duration.toFixed(2)} 秒 · 输出 ${demos.size} 个视频` +
-    (demos.size > 1 && $("render-merge").checked ? "和 1 个合集" : "");
+  $("render-estimate").textContent = invalid ? t("单段至少需要 0.25 秒，请调整范围。") :
+    picked.length > renderLimit ? t("每次最多 {0} 段，请减少选择。", renderLimit) :
+    t("已选 {0} 段 · 去重后 {1} 段 · 约 {2} 秒 · 输出 {3} 个视频", picked.length, count, duration.toFixed(2), demos.size) +
+    (demos.size > 1 && $("render-merge").checked ? t("和 1 个合集") : "");
 }
 
 function openDemoRender(demo) {
-  if (!demo.interval) return toast("此录像缺少时间基准，请先重新解析。", true);
+  if (!demo.interval) return toast(t("此录像缺少时间基准，请先重新解析。"), true);
   openRender([{demo_id: demo.id, demo: demo.name, interval: demo.interval, start: 0,
     end: Math.min(demo.ticks, Math.round(10 / demo.interval)), extent: demo.ticks}], {range: true});
 }
 
 function openRender(clips, {saved = false, range = false, onSubmitted = null} = {}) {
-  if (submittingRender) return toast("正在提交上一批素材，请稍候。");
+  if (submittingRender) return toast(t("正在提交上一批素材，请稍候。"));
   renderSubmitted = onSubmitted;
-  $("render-title").textContent = clips.length > 1 ? "批量渲染 MP4" : "渲染 MP4";
+  $("render-title").textContent = clips.length > 1 ? t("批量渲染 MP4") : t("渲染 MP4");
   $("movie-camera").hidden = range;
   $("movie-view").value = range ? "original" : "player";
   if (!$("render-hud").dataset.manual) $("render-hud").checked = clips.some(otherView);
@@ -84,18 +84,18 @@ function openRender(clips, {saved = false, range = false, onSubmitted = null} = 
     box.checked = !!clip.interval && clip.start < clip.end;
     box.disabled = !box.checked;
     const line = node("label");
-    line.append(box, node("span", "", range ? clip.demo + " · 共 " + clip.extent + " Tick" :
+    line.append(box, node("span", "", range ? clip.demo + t(" · 共 ") + clip.extent + " Tick" :
       clip.player + " · " + clipLabel(clip) + " · " + clip.demo +
       " · " + clock(clip.start, clip.interval) + " → " + clock(clip.end, clip.interval) +
-      (box.disabled ? "（请检查时间范围）" :
-        (clip.end - clip.start) * clip.interval < .25 ? "（不足 0.25 秒）" : "")));
+      (box.disabled ? t("（请检查时间范围）") :
+        (clip.end - clip.start) * clip.interval < .25 ? t("（不足 0.25 秒）") : "")));
     list.append(line);
     const payload = saved ? {id: clip.id} : {demo_id: clip.demo_id, start: clip.start, end: clip.end,
       user: clip.user, first: clip.first, last: clip.last};
     return {box, clip, payload};
   });
   $("render-background").disabled = false;
-  $("session-note").textContent = "优先使用已打开的 TF2。请保持在主菜单或本地回放中。";
+  $("session-note").textContent = t("优先使用已打开的 TF2。请保持在主菜单或本地回放中。");
   $("movie-output").textContent = "";
   estimateMovies();
   $("render-dialog").showModal();
@@ -104,12 +104,12 @@ function openRender(clips, {saved = false, range = false, onSubmitted = null} = 
     if (current !== selection || !$("render-dialog").open) return;
     $("render-background").disabled = existing;
     $("session-note").textContent = existing ?
-      "已检测到 TF2。将替换当前回放，保留游戏窗口和分辨率，按所选尺寸输出。请勿最小化游戏。" :
-      "未打开游戏时会自动启动 TF2。请先登录 Steam，录制期间保持剪辑台运行。";
+      t("已检测到 TF2。将替换当前回放，保留游戏窗口和分辨率，按所选尺寸输出。请勿最小化游戏。") :
+      t("未打开游戏时会自动启动 TF2。请先登录 Steam，录制期间保持剪辑台运行。");
     estimateMovies();
   }).catch(() => {});
   api("/api/storage").then(data => {
-    if (current === selection) $("movie-output").textContent = "保存到 · " + data.video;
+    if (current === selection) $("movie-output").textContent = t("保存到 · ") + data.video;
   }).catch(() => {});
 
 }
@@ -139,14 +139,14 @@ function filterMovies() {
   jobs.sort((a, b) => {
     if (active(a) !== active(b)) return active(a) ? -1 : 1;
     if (active(a)) return 0;
-    if (order === "name") return a.title.localeCompare(b.title, "zh-CN", {numeric: true});
+    if (order === "name") return a.title.localeCompare(b.title, document.documentElement.lang, {numeric: true});
     if (order === "size") return (b.size || 0) - (a.size || 0);
     if (order === "duration") return b.seconds - a.seconds;
     return (b.created || 0) - (a.created || 0);
   });
   const completed = jobs.filter(job => job.state === "done");
   const bytes = completed.reduce((sum, job) => sum + job.size, 0);
-  $("movie-total").textContent = `显示 ${jobs.length} / ${movieJobs.length} 条 · 成片 ${completed.length} 个 · 占用 ${demoSize(bytes)}`;
+  $("movie-total").textContent = t("显示 {0} / {1} 条 · 成片 {2} 个 · 占用 {3}", jobs.length, movieJobs.length, completed.length, demoSize(bytes));
   drawJobs(jobs);
 }
 
@@ -163,16 +163,16 @@ function manageMovie(job, remove) {
   const form = $("movie-form");
   form.dataset.key = job.id;
   form.dataset.mode = remove ? "delete" : "edit";
-  $("movie-heading").textContent = remove ? "删除视频" : "编辑视频";
+  $("movie-heading").textContent = remove ? t("删除视频") : t("编辑视频");
   $("movie-fields").hidden = remove;
   $("movie-title").disabled = remove;
   $("movie-title").value = job.title;
   $("movie-note").value = job.note || "";
   $("movie-warning").hidden = !remove;
-  $("movie-warning").textContent = `永久删除「${job.title}」及其渲染记录？将删除本机 MP4（${demoSize(job.size)}），无法撤销。原始 DEM、收藏和其他成片不受影响。`;
-  $("movie-file").textContent = "当前文件 · " + [job.directory, job.filename].filter(Boolean).join("\\");
+  $("movie-warning").textContent = t("永久删除「{0}」及其渲染记录？将删除本机 MP4（{1}），无法撤销。原始 DEM、收藏和其他成片不受影响。", job.title, demoSize(job.size));
+  $("movie-file").textContent = t("当前文件 · ") + [job.directory, job.filename].filter(Boolean).join("\\");
   $("movie-error").textContent = "";
-  $("movie-confirm").textContent = remove ? "永久删除" : "保存修改";
+  $("movie-confirm").textContent = remove ? t("永久删除") : t("保存修改");
   $("movie-confirm").className = remove ? "button danger" : "button primary";
   $("movie-manage").showModal();
   if (!remove) $("movie-title").select();
@@ -188,7 +188,7 @@ $("movie-form").onsubmit = async event => {
       title: $("movie-title").value, note: $("movie-note").value,
     });
     $("movie-manage").close();
-    toast(remove ? "已删除视频和渲染记录。" : "视频信息已保存。");
+    toast(remove ? t("已删除视频和渲染记录。") : t("视频信息已保存。"));
     await refreshRenders();
   } catch (error) {
     $("movie-error").textContent = error.message;
@@ -196,7 +196,7 @@ $("movie-form").onsubmit = async event => {
 };
 
 function updateMovieProgress(row, job) {
-  row.querySelector("p").textContent = job.state === "done" && job.frames ? "已完成 · 100%" : job.message;
+  row.querySelector("p").textContent = job.state === "done" && job.frames ? t("已完成 · 100%") : job.message;
   const bar = row.querySelector("progress");
   if (!bar) return;
   const label = row.querySelector(".movie-progress-label");
@@ -205,7 +205,7 @@ function updateMovieProgress(row, job) {
     label.textContent = "0%";
   } else if (job.expected) {
     bar.value = Math.min(99, Math.floor(100 * job.frames / job.expected));
-    label.textContent = `${bar.value}% · 累计 ${job.frames} / 约 ${job.expected} 帧`;
+    label.textContent = t("{0}% · 累计 {1} / 约 {2} 帧", bar.value, job.frames, job.expected);
   } else {
     bar.removeAttribute("value");
     label.textContent = "";
@@ -219,8 +219,8 @@ function drawJobs(jobs) {
     if (!ids.has(row.id)) row.remove();
   }
   if (!jobs.length) {
-    list.replaceChildren(node("p", "empty", movieJobs.length ? "没有匹配的视频，请调整关键词或清空筛选。" :
-      "还没有视频。选中一条击杀，点击片段详情中的「渲染 MP4」。"));
+    list.replaceChildren(node("p", "empty", movieJobs.length ? t("没有匹配的视频，请调整关键词或清空筛选。") :
+      t("还没有视频。选中一条击杀，点击片段详情中的「渲染 MP4」。")));
     return;
   }
   list.querySelector(".empty")?.remove();
@@ -242,37 +242,37 @@ function drawJobs(jobs) {
     const info = node("div");
     const o = job.settings;
     info.append(node("strong", "", job.title), node("small", "", o.height + "p · " + o.fps + " FPS · " +
-      job.seconds.toFixed(2) + " 秒 · " + (o.audio ? "有声" : "静音") +
-      (o.hideHud ? " · 无 HUD" : "") +
+      job.seconds.toFixed(2) + t(" 秒 · ") + (o.audio ? t("有声") : t("静音")) +
+      (o.hideHud ? t(" · 无 HUD") : "") +
       (job.size ? " · " + demoSize(job.size) : "")));
     if (job.directory) info.append(node("small", "movie-path", job.directory));
-    if (job.created) info.append(node("small", "", new Date(job.created * 1000).toLocaleString("zh-CN")));
-    if (job.originalTitle) info.append(node("small", "", "来源 · " + job.originalTitle));
+    if (job.created) info.append(node("small", "", new Date(job.created * 1000).toLocaleString(document.documentElement.lang)));
+    if (job.originalTitle) info.append(node("small", "", t("来源 · ") + job.originalTitle));
     if (job.note) info.append(node("small", "movie-note", job.note));
     if (job.ranges) {
       const detail = node("details");
       const timing = job.timing;
-      const elapsed = timing ? ` · 耗时 ${timing.total.toFixed(2)} 秒` : "";
-      detail.append(node("summary", "", `${job.selected} 段素材 → ${job.ranges.length} 个区间 · ${timing?.existing ? "已有窗口" : o.background ? "后台" : "窗口"}录制` + elapsed));
+      const elapsed = timing ? t(" · 耗时 {0} 秒", timing.total.toFixed(2)) : "";
+      detail.append(node("summary", "", t("{0} 段素材 → {1} 个区间 · {2}录制", job.selected, job.ranges.length, timing?.existing ? t("已有窗口") : o.background ? t("后台") : t("窗口")) + elapsed));
       if (timing) {
-        detail.append(node("small", "", `${timing.reused ? "复用 TF2" : "新启动 TF2"} · 准备和定位 ${timing.setup.toFixed(2)} 秒 · 录制编码 ${timing.recording.toFixed(2)} 秒 · 封装收尾 ${timing.finishing.toFixed(2)} 秒`));
+        detail.append(node("small", "", t("{0} · 准备和定位 {1} 秒 · 录制编码 {2} 秒 · 封装收尾 {3} 秒", timing.reused ? t("复用 TF2") : t("新启动 TF2"), timing.setup.toFixed(2), timing.recording.toFixed(2), timing.finishing.toFixed(2))));
       }
-      if (o.fastSeek) detail.append(node("small", "", "已启用长距离 Tick 定位加速"));
+      if (o.fastSeek) detail.append(node("small", "", t("已启用长距离 Tick 定位加速")));
       if (job.filteredNotifications) {
-        detail.append(node("small", "", "录制副本已跳过 " + job.filteredNotifications + " 条游戏通知操作"));
+        detail.append(node("small", "", t("录制副本已跳过 {0} 条游戏通知操作", job.filteredNotifications)));
       }
       for (const [start, end] of job.ranges) detail.append(node("small", "", `Tick ${start}–${end}`));
       info.append(detail);
     }
     const actions = node("div", "actions");
     if (job.state === "done") {
-      const download = node("a", "button", "下载 MP4");
+      const download = node("a", "button", t("下载 MP4"));
       download.href = "/api/renders/" + job.id + "/video?download=1";
-      actions.append(action("预览", "button primary", () => previewMovie(job)), download,
-        action("编辑", "button", () => manageMovie(job, false)),
-        action("删除", "text-button danger", () => manageMovie(job, true)));
+      actions.append(action(t("预览"), "button primary", () => previewMovie(job)), download,
+        action(t("编辑"), "button", () => manageMovie(job, false)),
+        action(t("删除"), "text-button danger", () => manageMovie(job, true)));
     } else if (["waiting", "running"].includes(job.state)) {
-      actions.append(action("取消", "text-button", async () => {
+      actions.append(action(t("取消"), "text-button", async () => {
         try {
           await api("/api/renders/" + job.id + "/cancel", "POST");
           refreshRenders();
@@ -284,7 +284,7 @@ function drawJobs(jobs) {
     if (["waiting", "running"].includes(job.state)) {
       const bar = node("progress");
       bar.max = 100;
-      bar.setAttribute("aria-label", job.title + " 渲染进度");
+      bar.setAttribute("aria-label", job.title + t(" 渲染进度"));
       status.append(bar, node("small", "movie-progress-label"));
     }
     row.replaceChildren(info, status, actions);
@@ -300,7 +300,7 @@ async function refreshRenders() {
     if (request !== renderRequest) return;
     $("render-problem").textContent = data.problem;
     $("warm-banner").hidden = !data.warm;
-    $("render-location").textContent = "本机输出目录 · " + data.directory;
+    $("render-location").textContent = t("本机输出目录 · ") + data.directory;
     movieJobs = data.jobs;
     filterMovies();
     const active = data.jobs.some(job => ["waiting", "running"].includes(job.state));

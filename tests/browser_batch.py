@@ -171,3 +171,53 @@ class BatchSearchBrowser(unittest.TestCase):
         p.click("#render-submit")
         expect(p.locator("#render-list .movie-row")).to_have_count(1)
         self.assertEqual(self.queue.root, root / "最终成片")
+
+    def test_language_switch_preserves_edits_selection_and_notes(self):
+        p = self.page
+        errors = []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+        p.goto(self.base + "?demo=1&player=u:4")
+        expect(p.locator("#result-count")).to_have_text("10")
+        p.locator(".result-pick input").first.check()
+        p.fill("#in-tick", "810")
+        p.locator("#in-tick").press("Tab")
+
+        def switch(code):
+            with p.expect_navigation(wait_until="networkidle"):
+                p.select_option("#language", code)
+            expect(p.locator("html")).to_have_attribute("lang", code)
+
+        for code, name in [("en", "Knife"), ("ko", "칼"), ("ja", "ナイフ"), ("zh-CN", "刀")]:
+            switch(code)
+            expect(p.locator("#in-tick")).to_have_value("810")
+            expect(p.locator(".result-pick input").first).to_be_checked()
+            expect(p.locator(".wiki-weapon").first).to_contain_text(name)
+            p.click("#render-results")
+            expect(p.locator("#render-selection input:checked")).to_have_count(1)
+            p.keyboard.press("Escape")
+            p.set_viewport_size({"width": 375, "height": 800})
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            p.set_viewport_size({"width": 1280, "height": 800})
+
+        p.click("#fine-filters summary")
+        p.fill("#weapon-text", "칼")
+        with p.expect_response("**/api/search?*"):
+            p.click("#submit-search")
+        expect(p.locator("#weapon")).to_have_value("weapon:Knife")
+        switch("en")
+        expect(p.locator("#weapon-text")).to_have_value("Knife")
+        p.click("#save-clip")
+        expect(p.locator("#clip-count")).to_have_text("1")
+        p.click("#clips-tab")
+        p.fill("#saved-list textarea", "未保存 · 편집 · 日本語")
+        switch("ko")
+        expect(p.locator("#saved-list textarea")).to_have_value("未保存 · 편집 · 日本語")
+        p.click("#demos-tab")
+        p.fill("#demo-search", "long.dem")
+        switch("ja")
+        expect(p.locator("#demo-search")).to_have_value("long.dem")
+        expect(p.locator(".demo-name")).to_have_count(1)
+        p.click("#renders-tab")
+        switch("en")
+        expect(p.locator("#renders-page")).to_be_visible()
+        self.assertEqual(errors, [])

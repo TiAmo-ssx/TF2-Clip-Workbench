@@ -5,7 +5,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from .weapons import lookup_weapon
+from .i18n import translate
+from .weapons import display_name, localized_wiki, lookup_weapon, weapon_option
 
 CLASSES = {
     1: "侦察兵", 2: "狙击手", 3: "士兵", 4: "爆破手", 5: "医生",
@@ -87,9 +88,10 @@ def options(params):
                 sort=sort, weapon=params.get("weapon", ""))
 
 
-def translate_kill(kill):
+def translate_kill(kill, locale="zh-CN"):
     names = lookup_weapon(kill["weapon"], kill.get("log_weapon") or "", kill.get("weapon_def"))
-    kill.update(label=names["zh"], weapon_en=names["en"], weapon_wiki=names["wiki"], weapon_key=names["key"])
+    kill.update(label=display_name(names, locale), weapon_en=names["en"],
+                weapon_wiki=localized_wiki(names["wiki"], locale), weapon_key=names["key"])
 
 
 def airshot_types(kill):
@@ -114,16 +116,18 @@ def tag_highlights(kill):
     kill["highlights"] = tags
 
 
-def weapon_variants(kill):
+def weapon_variants(kill, locale="zh-CN"):
     for token in dict.fromkeys(filter(None, (kill["weapon"], kill["log_weapon"]))):
         names = lookup_weapon(token)
-        yield token, {"label": names["zh"], "en": names["en"]}
+        yield token, weapon_option(names, locale)
     if kill["weapon_def"]:
         item = kill["weapon_def"]
         names = lookup_weapon("", "", item)
-        yield f"item:{item}", {"label": names["zh"] if names["wiki"] else "物品", "en": names["en"]}
+        yield f"item:{item}", (weapon_option(names, locale) if names["wiki"] else
+                               {"label": translate("物品", locale=locale), "en": names["en"]})
     if kill["weapon_wiki"]:
-        yield f"weapon:{kill['weapon_key']}", {"label": kill["label"], "en": kill["weapon_en"]}
+        names = lookup_weapon(kill["weapon"], kill["log_weapon"], kill["weapon_def"])
+        yield f"weapon:{kill['weapon_key']}", weapon_option(names, locale)
 
 
 def kill_methods(event, weapon):
@@ -157,7 +161,7 @@ def kill_methods(event, weapon):
     return tags
 
 
-def player_events(demo, users, who):
+def player_events(demo, users, who, locale="zh-CN"):
     payload = json.loads(demo["payload"])
     player = users[who] if who in users else f"#{who}"
     events = [
@@ -176,7 +180,7 @@ def player_events(demo, users, who):
         if boundary or event["victim"] == who:
             if not boundary:
                 attacker = event.get("killer")
-                deaths.append(dict(tick=tick, name=users.get(attacker, f"#{attacker}") if attacker else "环境",
+                deaths.append(dict(tick=tick, name=users.get(attacker, f"#{attacker}") if attacker else translate("环境", locale=locale),
                                    self=attacker == who))
             streak, life, started = 0, life + 1, True
             continue
@@ -197,7 +201,7 @@ def player_events(demo, users, who):
             victim_airborne=event.get("victim_airborne"), airborne_source=event.get("airborne_source"),
             life=life, streak=streak, partial=not started, game_streak=event.get("game_streak"),
         )
-        translate_kill(kill)
+        translate_kill(kill, locale)
         tag_highlights(kill)
         kills.append(kill)
     return kills, deaths
@@ -266,7 +270,7 @@ def make_clip(demo, who, kills, before=5, after=3):
     )
 
 
-def locate_tick(db, params):
+def locate_tick(db, params, locale="zh-CN"):
     """A demo tick is local to a recording. Return all plausible recordings."""
     settings = options(dict(unit="tick", start=params.get("tick", ""), before=params.get("before", "5")))
     tick, before = settings["start"], settings["before"]
@@ -287,7 +291,7 @@ def locate_tick(db, params):
             continue
         names = dict(db.execute("SELECT user_id,name FROM players WHERE demo_id=?", (demo["id"],)))
         for who in sorted(candidates.intersection(names)):
-            kills, _ = player_events(demo, names, who)
+            kills, _ = player_events(demo, names, who, locale)
             grouped = defaultdict(list)
             for kill in kills:
                 if at_position(kill["tick"]):
@@ -299,7 +303,7 @@ def locate_tick(db, params):
     return sorted(matches, key=lambda match: not match["exact"])
 
 
-def find_clips(db, params):
+def find_clips(db, params, locale="zh-CN"):
     settings = options(params)
     selected_demo = params.get("demo", "")
     player = params.get("player", "")
@@ -332,10 +336,10 @@ def find_clips(db, params):
         demo_id = demo["id"]
         names = dict(db.execute("SELECT user_id,name FROM players WHERE demo_id=?", (demo_id,)))
         who = demo["user_id"]
-        kills, deaths = player_events(demo, names, who)
+        kills, deaths = player_events(demo, names, who, locale)
         matching_weapon_ordinals = set()
         for kill in kills:
-            variants = dict(weapon_variants(kill))
+            variants = dict(weapon_variants(kill, locale))
             weapons.update(variants)
             if not settings["weapon"] or settings["weapon"] in variants:
                 matching_weapon_ordinals.add(kill["ordinal"])

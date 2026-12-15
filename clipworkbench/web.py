@@ -9,10 +9,11 @@ from subprocess import TimeoutExpired
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from . import library, playback, render, search, storage
+from .i18n import current, translate as t
+from . import i18n, library, playback, render, search, storage
 
 
-def refresh_tags(db, clips):
+def refresh_tags(db, clips, locale="zh-CN"):
     """Recompute saved labels from the matching raw event, keeping user edits."""
     events = {}
     for clip in clips:
@@ -27,7 +28,7 @@ def refresh_tags(db, clips):
                 event = deaths[ordinal]
                 if event.get("tick") == kill["tick"] and event.get("killer") == clip["user"]:
                     kill["methods"] = search.kill_methods(event, kill["weapon"])
-            search.translate_kill(kill)
+            search.translate_kill(kill, locale)
             search.tag_highlights(kill)
 
 
@@ -37,6 +38,7 @@ def create_app(db_path=None):
                       TRUSTED_HOSTS=["127.0.0.1", "localhost"])
     db_path = Path(db_path or library.DEMO_DIR / "workbench.sqlite3")
     paths = storage.Storage(db_path)
+    i18n.register(app, paths.anchor)
     render.register(app, paths)
 
     @app.before_request
@@ -58,8 +60,13 @@ def create_app(db_path=None):
     @app.get("/demos")
     def index():
         page = "demos" if request.path == "/demos" else "search"
-        return render_template("index.html", classes=search.CLASSES, methods=search.METHODS,
-                               highlights=search.HIGHLIGHTS, page=page, identity=library.library_identity(paths.db))
+
+        def labels(mapping):
+            return {key: t(name) for key, name in mapping.items()}
+
+        return render_template("index.html", classes=labels(search.CLASSES), methods=labels(search.METHODS),
+                               highlights=labels(search.HIGHLIGHTS), page=page, identity=library.library_identity(paths.db),
+                               locale=current(), languages=i18n.LANGUAGES, messages=i18n.MESSAGES[current()], t=t)
 
     @app.get("/api/health")
     def health():
@@ -87,12 +94,12 @@ def create_app(db_path=None):
     @app.get("/api/search")
     def run_search():
         with library.connect(paths.db) as db:
-            return jsonify(search.find_clips(db, request.args))
+            return jsonify(search.find_clips(db, request.args, current()))
 
     @app.get("/api/locate-tick")
     def locate_tick():
         with library.connect(paths.db) as db:
-            return jsonify(matches=search.locate_tick(db, request.args))
+            return jsonify(matches=search.locate_tick(db, request.args, current()))
 
     @app.post("/api/import")
     def import_files():
@@ -148,6 +155,9 @@ def create_app(db_path=None):
                     except (OSError, ValueError, TimeoutExpired) as error:
                         results.append(dict(name=name, error=str(error)))
         imported = [result["id"] for result in results if "id" in result]
+        for result in results:
+            if "error" in result:
+                result["error"] = i18n.message(result["error"])
         errors = [f"{result['name']} · {result['error']}" for result in results if "error" in result]
         return jsonify(imported=imported, count=len(set(imported)), errors=errors, results=results)
 
@@ -196,7 +206,7 @@ def create_app(db_path=None):
             clips = [json.loads(row[0]) for row in db.execute(
                 "SELECT payload FROM clips ORDER BY saved_at DESC, rowid DESC"
             )]
-            refresh_tags(db, clips)
+            refresh_tags(db, clips, current())
         return jsonify(clips=clips)
 
     @app.post("/api/clips")
@@ -235,6 +245,8 @@ def create_app(db_path=None):
                    DO UPDATE SET payload=excluded.payload""",
                 (clip["id"], json.dumps(clip, ensure_ascii=False)),
             )
+        for kill in clip["kills"]:
+            search.translate_kill(kill, current())
         return jsonify(clip=clip)
 
     @app.delete("/api/clips/<clip_id>")
@@ -248,25 +260,26 @@ def create_app(db_path=None):
         status = request.args.get("status", "")
         with library.connect(paths.db) as db:
             clips = [json.loads(row[0]) for row in db.execute("SELECT payload FROM clips ORDER BY saved_at DESC")]
-            refresh_tags(db, clips)
+            refresh_tags(db, clips, current())
             sources = dict(db.execute("SELECT id,source FROM demos"))
         rows = io.StringIO(newline="")
         writer = csv.writer(rows)
-        writer.writerow(["录像", "地图", "玩家", "武器", "击杀方式", "击杀数", "逐杀 tick", "入点 tick",
-                         "出点 tick", "入点秒数", "出点秒数", "录制状态", "备注", "录像路径", "武器英文", "精彩一击"])
+        writer.writerow(map(t, ["录像", "地图", "玩家", "武器", "击杀方式", "击杀数", "逐杀 tick", "入点 tick",
+                                "出点 tick", "入点秒数", "出点秒数", "录制状态", "备注", "录像路径", "武器英文", "精彩一击"]))
         for clip in clips:
             if status and status != clip["status"]:
                 continue
             interval = clip["interval"]
             weapon_names = list(dict.fromkeys(kill["label"] for kill in clip["kills"]))
             english_names = dict.fromkeys(kill["weapon_en"] for kill in clip["kills"] if kill["weapon_en"])
-            highlights = dict.fromkeys(search.HIGHLIGHTS[tag] for kill in clip["kills"] for tag in kill["highlights"])
-            methods = dict.fromkeys(search.METHODS[tag] for kill in clip["kills"] for tag in kill["methods"])
-            values = [clip["demo"], clip["map"], clip["player"], " / ".join(weapon_names), " / ".join(methods),
+            highlights = dict.fromkeys(t(search.HIGHLIGHTS[tag]) for kill in clip["kills"] for tag in kill["highlights"])
+            methods = dict.fromkeys(t(search.METHODS[tag]) for kill in clip["kills"] for tag in kill["methods"])
+            map_name = t("未知地图") if clip["map"] == "未知地图" else clip["map"]
+            values = [clip["demo"], map_name, clip["player"], " / ".join(weapon_names), " / ".join(methods),
                       len(clip["kills"]), " ".join(str(kill["tick"]) for kill in clip["kills"]),
                       clip["start"], clip["end"], round(clip["start"] * interval, 3) if interval else "",
                       round(clip["end"] * interval, 3) if interval else "",
-                      "已录制" if clip["status"] == "recorded" else "待录制", clip["note"],
+                      t("已录制" if clip["status"] == "recorded" else "待录制"), clip["note"],
                       sources.get(clip["demo_id"]) or "", " / ".join(english_names), " / ".join(highlights)]
             writer.writerow([
                 "'" + value if isinstance(value, str) and re.match(r"^\s*[=+@-]|^[\t\r\n]", value) else value

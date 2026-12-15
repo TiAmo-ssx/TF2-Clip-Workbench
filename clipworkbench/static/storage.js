@@ -13,8 +13,8 @@ function showPathChanges() {
   if (followLibrary) videoPath.value = defaultOutput();
   $("copy-option").hidden = dataPath.value.trim() === paths.data;
   $("switch-note").textContent = $("copy-library").checked ?
-    "仅复制到新库。若目标已有素材库，请取消勾选以打开它。保存后页面会刷新。" :
-    "保存后页面会刷新并打开目标库。目录中没有素材库时，将创建空库。";
+    t("仅复制到新库。若目标已有素材库，请取消勾选以打开它。保存后页面会刷新。") :
+    t("保存后页面会刷新并打开目标库。目录中没有素材库时，将创建空库。");
   message("storage-message", "");
 }
 
@@ -23,7 +23,7 @@ async function openStorage() {
     paths = await api("/api/storage");
     const videoOnly = $("render-dialog").open;
     $("storage-library").hidden = videoOnly;
-    $("storage-title").textContent = videoOnly ? "视频保存位置" : "存储设置";
+    $("storage-title").textContent = videoOnly ? t("视频保存位置") : t("存储设置");
     dataPath.value = paths.data;
     videoPath.value = paths.video;
     followLibrary = paths.video === paths.defaultVideo;
@@ -71,7 +71,7 @@ $("storage-form").onsubmit = async event => {
   savingPaths = true;
   const buttons = storageDialog.querySelectorAll("button, input");
   for (const el of buttons) el.disabled = true;
-  message("storage-message", "正在保存，请保留剪辑台窗口…");
+  message("storage-message", t("正在保存，请保留剪辑台窗口…"));
   try {
     const saved = await api("/api/storage", "POST", {
       data: dataPath.value, video: videoPath.value, copy: $("copy-library").checked,
@@ -82,9 +82,9 @@ $("storage-form").onsubmit = async event => {
       location.reload();
       return;
     }
-    $("movie-output").textContent = "保存到 · " + saved.video;
+    $("movie-output").textContent = t("保存到 · ") + saved.video;
     if (state.view === "renders") await refreshRenders();
-    toast("存储设置已保存。");
+    toast(t("存储设置已保存。"));
   } catch (error) { message("storage-message", error.message, true); }
   finally {
     savingPaths = false;

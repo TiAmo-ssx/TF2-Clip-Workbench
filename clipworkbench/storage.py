@@ -10,6 +10,7 @@ from pathlib import Path
 
 from flask import g, jsonify, request
 
+from .i18n import translate
 from . import library
 
 
@@ -122,7 +123,7 @@ def choose_directory(folder):
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        return filedialog.askdirectory(parent=root, initialdir=str(folder), title="选择存储目录")
+        return filedialog.askdirectory(parent=root, initialdir=str(folder), title=translate("选择存储目录"))
     finally:
         root.destroy()
 

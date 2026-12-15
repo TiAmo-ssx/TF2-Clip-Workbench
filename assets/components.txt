@@ -19,6 +19,8 @@ https://pyinstaller.org/en/stable/license.html
 Weapon names and terminology were cross-referenced with the Official TF2 Wiki and the TF2 game files.
 https://wiki.teamfortress.com/wiki/Weapons
 https://wiki.teamfortress.com/wiki/Weapons/zh-hans
+https://wiki.teamfortress.com/wiki/Weapons/ko
+https://wiki.teamfortress.com/wiki/Weapons/ja
 https://wiki.teamfortress.com/wiki/Kill_icon
 Wiki contributors, CC BY 3.0 unless otherwise noted
 https://creativecommons.org/licenses/by/3.0/

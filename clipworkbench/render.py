@@ -15,6 +15,7 @@ import time
 import uuid
 from pathlib import Path
 
+from . import i18n
 from . import camera, library, playback, session
 from .session import send_game
 
@@ -505,14 +506,14 @@ def capture(job, settings, tf, ffmpeg, target, cancel, status):
         raise ValueError("没有匹配的原始 DEM，请先在 Demo 管理中重新关联。")
     player = job.get("player")
     if player:
-        status("正在检查 " + player["name"] + " 的可见区间")
+        status(f"正在检查 {player['name']} 的可见区间")
         spans = camera.coverage(source, demo["hash"], demo["ticks"])
         ranges = []
         for item in sorted(job["items"], key=lambda item: item["start"]):
             first, last = item["first"], item["last"]
             left, right = camera.visible_range(spans, player, item["start"], min(item["end"], demo["ticks"]-6), first, last)
             if left > first or right < last or (right-left)*demo["interval"] < .25:
-                raise ValueError("可见时间过短，无法完整录制 " + player["name"] + " 的击杀。")
+                raise ValueError(f"可见时间过短，无法完整录制 {player['name']} 的击杀。")
             if ranges and left <= ranges[-1][1]:
                 ranges[-1] = ranges[-1][0], max(ranges[-1][1], right)
             else:
@@ -778,16 +779,16 @@ class RenderQueue:
             group = []
             for job in jobs:
                 ranges = job["ranges"]
-                label = f"{ranges[0][0]}–{ranges[0][1]}" if len(ranges) == 1 else f"{len(ranges)} 段拼接"
+                label = f"{ranges[0][0]}–{ranges[0][1]}" if len(ranges) == 1 else i18n.translate("{0} 段拼接", len(ranges))
                 name = f"{job['demo']['name']} · {label}"
                 row = self.add(name, job["duration"], settings, job)
                 row.update(ranges=ranges, selected=job["selected"])
                 if job.get("player"):
                     row["view"] = job["player"]["name"]
-                    row["title"] += " · " + row["view"] + " 观战视角"
+                    row["title"] += " · " + i18n.translate("{0} 观战视角", row["view"])
                 group.append(row)
             if settings["merge"] and len(group) > 1:
-                merged = self.add(f"合集 · {len(group)} 个视频", sum(r["seconds"] for r in group), settings, group)
+                merged = self.add(i18n.translate("合集 · {0} 个视频", len(group)), sum(r["seconds"] for r in group), settings, group)
                 merged["sources"] = [item["id"] for item in group]
             if self.active is None:
                 self.active = threading.Thread(target=self.worker, daemon=True)
@@ -898,10 +899,16 @@ def register(app, paths):
         except (OSError, subprocess.SubprocessError):
             return jsonify(existing=False)
 
+    def localized_jobs():
+        jobs = queue.snapshot()
+        for job in jobs:
+            job["message"] = i18n.message(job.get("message", ""))
+        return jobs
+
     @app.get("/api/renders")
     def list_renders():
-        return jsonify(jobs=queue.snapshot(), warm=warm.available(), directory=str(queue.root.resolve()),
-                       problem=prerequisites())
+        return jsonify(jobs=localized_jobs(), warm=warm.available(), directory=str(queue.root.resolve()),
+                       problem=i18n.message(prerequisites()))
 
     @app.post("/api/renders/release")
     def release_game():
@@ -915,7 +922,7 @@ def register(app, paths):
         with library.connect(paths.db) as db:
             jobs = inputs(db, body)
         queue.submit(jobs, settings)
-        return jsonify(jobs=queue.snapshot()), 202
+        return jsonify(jobs=localized_jobs()), 202
 
     @app.post("/api/renders/<key>/cancel")
     def stop_render(key):

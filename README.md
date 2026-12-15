@@ -1,3 +1,5 @@
+[简体中文](README.md) · [English](README.en.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+
 # TF2 剪辑台 · TF2 Clip Workbench
 
 在一整场 Team Fortress 2 录像里找到想剪的那一击。按玩家、时间、兵种或击杀方式检索本地 DEM，在时间轴上调整片段，勾选后批量录制 MP4。
@@ -5,6 +7,12 @@
 **[下载 Windows x64 单文件 EXE](https://github.com/TiAmo-ssx/TF2-Clip-Workbench/releases/latest/download/TF2-Clip-Workbench.exe)**　·　[发行说明与校验值](https://github.com/TiAmo-ssx/TF2-Clip-Workbench/releases/latest)　·　[回放定位实测](docs/tick-seeking.md)
 
 ![查找素材页面，演示数据展示了击杀时间轴、勾选片段和入出点调整](docs/workbench.png)
+
+## 切换语言
+
+点击剪辑台网页右上角的「简体中文」，可切换为 English、한국어 或 日本語。切换时会保留当前筛选、片段勾选和入出点。启动窗口也可切换语言，已经打开的网页请刷新后查看。首次使用默认简体中文，选择会保存在本机默认数据目录下的 `workbench.sqlite3.language`，切换素材库或重启后仍然有效。
+
+界面、兵种、击杀类型、武器名称、渲染提示和 CSV 导出会使用所选语言。玩家昵称、备注、预设名、文件名和游戏原始事件标识保持不变。浏览器和系统提供的文件选择窗口使用各自的语言设置。
 
 ## 第一次使用
 
@@ -58,7 +66,7 @@
 
 同一次弓箭爆头即使符合两类条件，也只计一次精彩一击。旧版索引可在「Demo 管理」重新解析以补充空中状态。录像中缺少目标状态的事件会标为未知。
 
-展开「武器、击杀方式与兵种」可按简体中文、英文、游戏事件标识或物品编号查找武器。详情保留可展开的原始标识与 [TF2 Wiki](https://wiki.teamfortress.com/wiki/Weapons/zh-hans) 链接。特殊击杀编号取自 Valve [ETFDmgCustom 与 IsTauntDmg](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/shared/tf/tf_shareddefs.h#L1178-L1294)。
+展开「武器、击杀方式与兵种」可按简体中文、英文、韩文、日文、游戏事件标识或物品编号查找武器。详情保留可展开的原始标识与 [TF2 Wiki](https://wiki.teamfortress.com/wiki/Weapons/zh-hans) 链接。特殊击杀编号取自 Valve [ETFDmgCustom 与 IsTauntDmg](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/shared/tf/tf_shareddefs.h#L1178-L1294)。
 
 ### 导出游戏实景 MP4
 
@@ -155,7 +163,7 @@ py -3.13 -m venv .venv
 
 构建程序会按 `Cargo.lock` 编译两个 Rust 工具，收集页面、词典、许可文本及独立的 FFmpeg 程序，输出 `dist/TF2-Clip-Workbench.exe` 与 `dist/SHA256SUMS.txt`。它不会打包 `data/`。发布前请检查输出和第三方组件许可。
 
-通过 `CLIP_WORKBENCH_PARSER` 指定其他解析器二进制路径，或用 `run.py --db <数据库路径> serve` 切换数据库。Windows 启动器可选用 `run.py serve --no-browser --port 0` 手动分配可用端口。
+可用 `python run.py --lang en serve` 指定语言，支持 `zh-CN`、`en`、`ko`、`ja`。通过 `CLIP_WORKBENCH_PARSER` 指定其他解析器二进制路径，或用 `run.py --db <数据库路径> serve` 切换数据库。Windows 启动器可选用 `run.py serve --no-browser --port 0` 手动分配可用端口。
 
 ## 许可与致谢
 
