@@ -2,6 +2,8 @@
 
 # TF2 剪辑台 · TF2 Clip Workbench
 
+bilibili链接：【当我使用6.3 Astra Ultra制作了免费开源的TF2剪辑台】 https://www.bilibili.com/video/BV1m4mSz9E8p
+
 在一整场 Team Fortress 2 录像里找到想剪的那一击。按玩家、时间、兵种或击杀方式检索本地 DEM，在时间轴上调整片段，勾选后批量录制 MP4。
 
 **[下载 Windows x64 单文件 EXE](https://github.com/TiAmo-ssx/TF2-Clip-Workbench/releases/latest/download/TF2-Clip-Workbench.exe)**　·　[发行说明与校验值](https://github.com/TiAmo-ssx/TF2-Clip-Workbench/releases/latest)　·　[回放定位实测](docs/tick-seeking.md)
